@@ -1,0 +1,17 @@
+{
+  "name": "draftcrash",
+  "version": "0.1.0",
+  "description": "Browser-based draft resilience testing",
+  "scripts": {
+    "test": "node --test",
+    "demo": "node demo/run.js",
+    "audit": "node cli.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "playwright": "^1.66.1"
+  }
+}

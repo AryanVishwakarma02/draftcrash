@@ -1,0 +1,50 @@
+# DraftCrash
+
+Find out whether your web app preserves drafts when a user is interrupted.
+
+DraftCrash fills a selected field with synthetic text, interrupts the session, and compares the restored value with the original. It never clicks Submit. Use a local or authorized test environment with synthetic data.
+
+## Quick start
+
+Requires Node.js 22+.
+
+```sh
+npm ci
+npx playwright install chromium
+npm run demo
+npm test
+```
+
+The demo compares a persistent draft with a deliberately broken implementation.
+
+## Audit your app
+
+Create draftcrash.json:
+
+```json
+{
+  "url": "http://localhost:3000/editor",
+  "selector": "#draft",
+  "settleMs": 500
+}
+```
+
+Run npm run audit. The command exits 1 if any scenario fails or cannot be verified and 2 for configuration or execution errors.
+
+## Current checks
+
+- Page reload
+- Closing and reopening a tab in the same browser session
+- Reload during network loss and recovery after reconnecting
+
+Results distinguish verified recovery, observed loss, setup errors and unverified recovery. The audit runs each scenario in an isolated browser context and does not record entered values.
+
+## Development roadmap
+
+- Multiple fields and baseline snapshots
+- Browser process restart and persistent profiles
+- Controlled API failures and delayed responses
+- Session expiration and multi-tab conflicts
+- HTML reports and CI regression comparisons
+
+Initial prototype developed with AI assistance, tested against synthetic fixtures.
