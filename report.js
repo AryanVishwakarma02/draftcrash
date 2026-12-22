@@ -15,11 +15,23 @@ const escape = value => String(value).replace(/[&<>"']/g, character =>
 
 const labels = { pass: 'Recovered', lost: 'Lost', partial: 'Partial', unverified: 'Unverified', 'setup-error': 'Setup error' }
 
+export function saveFinding({ evidence, status, fields }) {
+  if (!evidence) return ''
+  if (!evidence.rejected) return 'No matching save request. Check the endpoint and autosave delay.'
+  const summary = 'HTTP 503 returned for ' + evidence.rejected + ' save request(s).'
+  if (evidence.savedVisible && (status === 'lost' || fields?.some(field => field.status === 'lost'))) {
+    return summary + ' The editor showed “Saved” before reload, but draft text was lost. Check the response status before confirming a save.'
+  }
+  if (evidence.savedVisible) return summary + ' The saved indicator was visible before reload.'
+  if (evidence.savedVisible === false) return summary + ' The saved indicator was absent before reload.'
+  return summary
+}
+
 export function renderReport(report) {
   const cards = Object.entries(report.totals).map(([status, count]) =>
     `<article><span>${escape(labels[status])}</span><strong>${escape(count)}</strong></article>`).join('')
   const rows = report.scenarios.map(result => `<tr data-status="${escape(result.status)}">
-    <th scope="row">${escape(result.name)}</th>
+    <th scope="row">${escape(result.name)}${result.evidence ? '<p class="finding">' + escape(saveFinding(result)) + '</p>' : ''}</th>
     <td><span class="badge ${escape(result.status)}">${escape(labels[result.status])}</span></td>
     <td>${result.fields?.map(field => 'Field ' + escape(field.field) + ': ' + escape(labels[field.status])).join('<br>') ?? 'No field evidence'}</td>
   </tr>`).join('')
@@ -32,6 +44,7 @@ header{border-bottom:1px solid var(--border);padding-bottom:28px;margin-bottom:2
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:24px 0}article{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px}article span{display:block;color:var(--muted)}article strong{font-size:2rem;display:block;margin-top:5px}
 .toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:30px 0 12px}h2{margin:0;font-size:1.2rem}select{font:inherit;padding:9px;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:6px}
 .table{overflow:auto;border:1px solid var(--border);border-radius:12px}table{border-collapse:collapse;width:100%;text-align:left;min-width:500px}th,td{padding:14px 18px;border-bottom:1px solid var(--border);vertical-align:top}thead{background:var(--panel);color:var(--muted)}tbody tr:last-child>*{border-bottom:0}
+.finding{max-width:44ch;font-size:.9rem;font-weight:400;margin:6px 0 0;overflow-wrap:anywhere}
 .badge{display:inline-block;padding:4px 8px;border-radius:5px;background:#414b58;color:#fff;white-space:nowrap}.pass{color:#b4f5df;background:#164536}.lost{color:#ffd5d4;background:#622d32}.partial{color:#ffe5b0;background:#624a24}
 :focus-visible{outline:3px solid #76d8ba;outline-offset:3px}footer{margin-top:30px;font-size:.85rem}
 </style></head><body><main>

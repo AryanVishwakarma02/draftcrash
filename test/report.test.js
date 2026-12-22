@@ -20,3 +20,11 @@ test('HTML report shows totals and escapes scenario names', () => {
   assert.match(html, /&lt;img src=x/)
   assert.doesNotMatch(html, /<img src=x/)
 })
+
+test('reports false saved indicators only with observed loss', () => {
+  const evidence = { rejected: 1, savedVisible: true }
+  const render = (status, detail) => renderReport(buildReport([{ name: 'saveFailure', status, evidence: detail }]))
+  assert.match(render('lost', evidence), /editor showed “Saved” before reload/)
+  assert.doesNotMatch(render('pass', evidence), /draft text was lost/)
+  assert.match(render('unverified', { rejected: 0 }), /No matching save request/)
+})

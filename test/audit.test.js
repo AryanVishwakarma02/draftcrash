@@ -102,3 +102,25 @@ test('reports unverified recovery when the server returns an error page', async 
     server.close()
   }
 })
+
+test('autosave failure distinguishes misleading confirmation, local backup and missing requests', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const config = {
+    selector: '#draft', savePath: '/api/draft', savedSelector: '#state:text-is("Saved")',
+    checks: ['saveFailure'], restoreMs: 300,
+    launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
+  }
+  const [control, failed] = await audit({ ...config, url: url + '/false-saved', checks: ['reload', 'saveFailure'] })
+  assert.equal(control.status, 'pass')
+  assert.equal(failed.status, 'lost')
+  assert.deepEqual(failed.evidence, { rejected: 1, savedVisible: true })
+  const [fallback] = await audit({ ...config, url: url + '/fallback' })
+  assert.equal(fallback.status, 'pass')
+  assert.deepEqual(fallback.evidence, { rejected: 1, savedVisible: false })
+  const [missing] = await audit({ ...config, url: url + '/healthy' })
+  assert.deepEqual(missing, { name: 'saveFailure', status: 'unverified', evidence: { rejected: 0 } })
+  for (const savePath of [undefined, '//example.org/save', '/draft?key=secret', 'draft']) {
+    await assert.rejects(audit({ ...config, url, savePath }), /exact savePath/)
+  }
+})

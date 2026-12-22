@@ -52,7 +52,23 @@ export const scenarios = {
   },
 }
 
-export async function audit({ url, selector, selectors = [selector], settleMs = 500, restoreMs = 1500, checks = Object.keys(scenarios), launchOptions = {} }) {
+async function interceptSaves(page, path, evidence) {
+  const origin = new URL(page.url()).origin
+  await page.route(url => url.origin === origin && url.pathname === path, async route => {
+    const request = route.request()
+    if (!['fetch', 'xhr'].includes(request.resourceType()) ||
+        !['POST', 'PUT', 'PATCH'].includes(request.method())) {
+      return route.continue()
+    }
+    await route.fulfill({ status: 503, json: { error: 'Autosave unavailable' } })
+    evidence.rejected++
+  })
+}
+
+export async function audit({
+  url, selector, selectors = [selector], settleMs = 500, restoreMs = 1500,
+  savePath, savedSelector, checks = Object.keys(scenarios), launchOptions = {},
+}) {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) throw new Error('An HTTP(S) URL is required')
   if (!Array.isArray(selectors) || !selectors.length || selectors.length > 20 ||
       new Set(selectors).size !== selectors.length ||
@@ -62,14 +78,25 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
   if (!Number.isFinite(settleMs) || settleMs < 0 || settleMs > 30000) throw new Error('Invalid settleMs')
   if (!Number.isFinite(restoreMs) || restoreMs < 1 || restoreMs > 30000) throw new Error('Invalid restoreMs')
   if (!Array.isArray(checks) || !checks.length || new Set(checks).size !== checks.length ||
-      checks.some(name => typeof name !== 'string' || !Object.hasOwn(scenarios, name))) {
+      checks.some(name => typeof name !== 'string' || (name !== 'saveFailure' && !Object.hasOwn(scenarios, name)))) {
     throw new Error('checks must contain unique supported scenario names')
+  }
+  if (checks.includes('saveFailure')) {
+    if (typeof savePath !== 'string' || !savePath.startsWith('/') || savePath.startsWith('//') ||
+        new URL(savePath, url).pathname !== savePath) {
+      throw new Error('saveFailure requires an exact savePath such as /api/draft')
+    }
+    if (savedSelector !== undefined && (typeof savedSelector !== 'string' || !savedSelector.trim())) {
+      throw new Error('savedSelector must identify the visible saved state')
+    }
   }
   const browser = checks.some(name => name !== 'restart') ? await chromium.launch(launchOptions) : null
   try {
     const results = []
     for (const name of checks) {
-      const interrupt = scenarios[name]
+      const failure = name === 'saveFailure'
+      const interrupt = failure ? scenarios.reload : scenarios[name]
+      const evidence = failure ? { rejected: 0 } : null
       const profile = name === 'restart' ? await mkdtemp(join(tmpdir(), 'draftcrash-profile-')) : null
       let context
       async function openProfile() {
@@ -89,6 +116,7 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
             (element instanceof HTMLInputElement && ['text', 'search'].includes(element.type)))
           if (!safeType) throw new Error('Only text inputs and text areas can be audited')
         }
+        if (failure) await interceptSaves(page, savePath, evidence)
         for (const field of fields) await page.locator(field.selector).fill(field.token)
         for (const field of fields) {
           if (await page.locator(field.selector).inputValue() !== field.token) {
@@ -97,6 +125,14 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
         }
         populated = true
         await page.waitForTimeout(settleMs)
+        if (failure) {
+          await page.unrouteAll({ behavior: 'wait' })
+          if (!evidence.rejected) {
+            results.push({ name, status: 'unverified', evidence })
+            continue
+          }
+          if (savedSelector) evidence.savedVisible = await page.locator(savedSelector).isVisible()
+        }
         page = (await interrupt(page, context, url, fields, settleMs, openProfile)) ?? page
         const fieldResults = await Promise.all(fields.map(async (field, index) => {
           try {
@@ -112,7 +148,9 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
         if (fieldResults.some(result => result.status === 'unverified')) status = 'unverified'
         else if (fieldResults.every(result => result.status === 'lost')) status = 'lost'
         else if (fieldResults.some(result => result.status === 'lost')) status = 'partial'
-        results.push({ name, status, fields: fieldResults })
+        const result = { name, status, fields: fieldResults }
+        if (failure) result.evidence = evidence
+        results.push(result)
       } catch {
         results.push({ name, status: populated ? 'unverified' : 'setup-error' })
       } finally {

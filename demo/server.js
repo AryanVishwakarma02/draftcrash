@@ -2,6 +2,10 @@ import { createServer } from 'node:http'
 
 export async function startDemo() {
   const server = createServer((request, response) => {
+    if (request.url === '/api/draft' && request.method === 'POST') {
+      response.writeHead(204).end()
+      return
+    }
     const recover = ['/healthy', '/partial'].includes(request.url)
     if (request.url === '/unavailable' && request.headers.cookie?.includes('visited=1')) {
       response.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8' })
@@ -14,8 +18,19 @@ export async function startDemo() {
 <html lang="en"><meta charset="utf-8"><title>Draft recovery demo</title>
 <h1>${recover ? 'Recoverable draft' : 'Lost draft'}</h1>
 <label for="draft">Write an answer</label><textarea id="draft"></textarea><label for="notes">Extra notes</label><textarea id="notes"></textarea><label for="password">Password</label><input id="password" type="password">
+<output id="state" aria-live="polite"></output>
 <script>
   const draft = document.querySelector('#draft');
+  if (location.pathname === '/false-saved' || location.pathname === '/fallback') {
+    const state = document.querySelector('#state');
+    draft.value = localStorage.getItem('draft') || '';
+    draft.addEventListener('input', async () => {
+      state.textContent = 'Saving';
+      const response = await fetch('/api/draft', { method: 'POST', body: draft.value });
+      if (response.ok || location.pathname === '/fallback') localStorage.setItem('draft', draft.value);
+      state.textContent = response.ok || location.pathname === '/false-saved' ? 'Saved' : 'Local copy';
+    });
+  }
   if (location.pathname === '/session-only') {
     draft.value = sessionStorage.getItem('draft') || '';
     draft.addEventListener('input', () => sessionStorage.setItem('draft', draft.value));
