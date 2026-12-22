@@ -56,3 +56,15 @@ test('waits for asynchronous draft restoration', async () => {
     server.close()
   }
 })
+
+test('refuses to fill password fields', async () => {
+  const { server, url } = await startDemo()
+  try {
+    const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+    const results = await audit({ url: url + '/healthy', selectors: ['#draft', '#password'],
+      checks: ['reload'], settleMs: 0, launchOptions })
+    assert.deepEqual(results, [{ name: 'reload', status: 'setup-error' }])
+  } finally {
+    server.close()
+  }
+})

@@ -2,7 +2,7 @@
 
 Find out whether your web app preserves drafts when a user is interrupted.
 
-DraftCrash fills selected fields with synthetic text, interrupts the session, and compares the restored value with the original. It never clicks Submit. Use a local or authorized test environment with synthetic data.
+DraftCrash fills selected fields with synthetic text, interrupts the session, and compares the restored value with the original. It never clicks Submit. Use a local or authorized test environment with synthetic data. Only text/search inputs and text areas are supported. Credential fields are rejected.
 
 ## Quick start
 
@@ -48,6 +48,7 @@ Set "restoreMs" (default 1500 ms) to allow time for asynchronous restoration aft
 - HTML reports and CI regression comparisons
 
 Initial prototype developed with AI assistance, tested against synthetic fixtures.
+
 
 
 

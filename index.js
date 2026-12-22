@@ -47,6 +47,13 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
       try {
         let page = await context.newPage()
         await page.goto(url)
+        for (const field of fields) {
+          const locator = page.locator(field.selector)
+          const safeType = await locator.evaluate(element =>
+            element instanceof HTMLTextAreaElement ||
+            (element instanceof HTMLInputElement && ['text', 'search'].includes(element.type)))
+          if (!safeType) throw new Error('Only text inputs and text areas can be audited')
+        }
         for (const field of fields) await page.locator(field.selector).fill(field.token)
         for (const field of fields) {
           if (await page.locator(field.selector).inputValue() !== field.token) {
@@ -82,6 +89,7 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
     await browser.close()
   }
 }
+
 
 
 

@@ -7,7 +7,7 @@ export async function startDemo() {
     response.end(`<!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Draft recovery demo</title>
 <h1>${recover ? 'Recoverable draft' : 'Lost draft'}</h1>
-<label for="draft">Write an answer</label><textarea id="draft"></textarea><label for="notes">Extra notes</label><textarea id="notes"></textarea>
+<label for="draft">Write an answer</label><textarea id="draft"></textarea><label for="notes">Extra notes</label><textarea id="notes"></textarea><label for="password">Password</label><input id="password" type="password">
 <script>
   const draft = document.querySelector('#draft');
   const notes = document.querySelector('#notes');
@@ -19,5 +19,6 @@ export async function startDemo() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   return { server, url: 'http://127.0.0.1:' + server.address().port }
 }
+
 
 
