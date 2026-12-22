@@ -44,3 +44,15 @@ test('detects partial draft recovery across fields', async () => {
     server.close()
   }
 })
+
+test('waits for asynchronous draft restoration', async () => {
+  const { server, url } = await startDemo()
+  try {
+    const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+    const results = await audit({ url: url + '/delayed', selector: '#draft',
+      checks: ['reload'], settleMs: 0, restoreMs: 1500, launchOptions })
+    assert.equal(results[0].status, 'pass')
+  } finally {
+    server.close()
+  }
+})

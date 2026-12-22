@@ -11,6 +11,7 @@ export async function startDemo() {
 <script>
   const draft = document.querySelector('#draft');
   const notes = document.querySelector('#notes');
+  ${request.url === '/delayed' ? "const pending = localStorage.getItem('draft'); if (pending) setTimeout(() => draft.value = pending, 250); draft.addEventListener('input', () => localStorage.setItem('draft', draft.value));" : ''}
   ${recover ? "draft.value = localStorage.getItem('draft') || ''; draft.addEventListener('input', () => localStorage.setItem('draft', draft.value));" : ''}
   ${request.url === '/healthy' ? "notes.value = localStorage.getItem('notes') || ''; notes.addEventListener('input', () => localStorage.setItem('notes', notes.value));" : ''}
 </script></html>`)
@@ -18,4 +19,5 @@ export async function startDemo() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   return { server, url: 'http://127.0.0.1:' + server.address().port }
 }
+
 

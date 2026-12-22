@@ -1,4 +1,5 @@
 import { chromium } from 'playwright'
+import { expect } from 'playwright/test'
 import { randomUUID } from 'node:crypto'
 
 export const scenarios = {
@@ -22,7 +23,7 @@ export const scenarios = {
   },
 }
 
-export async function audit({ url, selector, selectors = [selector], settleMs = 500, checks = Object.keys(scenarios), launchOptions = {} }) {
+export async function audit({ url, selector, selectors = [selector], settleMs = 500, restoreMs = 1500, checks = Object.keys(scenarios), launchOptions = {} }) {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) throw new Error('An HTTP(S) URL is required')
   if (!Array.isArray(selectors) || !selectors.length || selectors.length > 20 ||
       new Set(selectors).size !== selectors.length ||
@@ -30,6 +31,7 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
     throw new Error('One to twenty unique draft field selectors are required')
   }
   if (!Number.isFinite(settleMs) || settleMs < 0 || settleMs > 30000) throw new Error('Invalid settleMs')
+  if (!Number.isFinite(restoreMs) || restoreMs < 1 || restoreMs > 30000) throw new Error('Invalid restoreMs')
   if (!Array.isArray(checks) || !checks.length || new Set(checks).size !== checks.length ||
       checks.some(name => !Object.hasOwn(scenarios, name))) {
     throw new Error('checks must contain unique supported scenario names')
@@ -56,10 +58,12 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
         page = (await interrupt(page, context, url)) ?? page
         const fieldResults = await Promise.all(fields.map(async (field, index) => {
           try {
-            const restored = await page.locator(field.selector).inputValue({ timeout: 5000 })
-            return { field: index + 1, status: restored === field.token ? 'pass' : 'lost' }
+            const locator = page.locator(field.selector)
+            await expect(locator).toHaveValue(field.token, { timeout: restoreMs })
+            return { field: index + 1, status: 'pass' }
           } catch {
-            return { field: index + 1, status: 'unverified' }
+            const restored = await page.locator(field.selector).inputValue({ timeout: 500 }).catch(() => null)
+            return { field: index + 1, status: restored === null ? 'unverified' : restored === field.token ? 'pass' : 'lost' }
           }
         }))
         let status = 'pass'
@@ -78,6 +82,7 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
     await browser.close()
   }
 }
+
 
 
 
