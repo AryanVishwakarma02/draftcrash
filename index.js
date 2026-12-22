@@ -22,9 +22,13 @@ export const scenarios = {
   },
 }
 
-export async function audit({ url, selector, settleMs = 500, checks = Object.keys(scenarios), launchOptions = {} }) {
+export async function audit({ url, selector, selectors = [selector], settleMs = 500, checks = Object.keys(scenarios), launchOptions = {} }) {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) throw new Error('An HTTP(S) URL is required')
-  if (typeof selector !== 'string' || !selector.trim()) throw new Error('A draft field selector is required')
+  if (!Array.isArray(selectors) || !selectors.length || selectors.length > 20 ||
+      new Set(selectors).size !== selectors.length ||
+      selectors.some(value => typeof value !== 'string' || !value.trim())) {
+    throw new Error('One to twenty unique draft field selectors are required')
+  }
   if (!Number.isFinite(settleMs) || settleMs < 0 || settleMs > 30000) throw new Error('Invalid settleMs')
   if (!Array.isArray(checks) || !checks.length || new Set(checks).size !== checks.length ||
       checks.some(name => !Object.hasOwn(scenarios, name))) {
@@ -36,17 +40,33 @@ export async function audit({ url, selector, settleMs = 500, checks = Object.key
     for (const name of checks) {
       const interrupt = scenarios[name]
       const context = await browser.newContext()
-      const token = 'DraftCrash test ' + randomUUID()
+      const fields = selectors.map(selector => ({ selector, token: 'DraftCrash test ' + randomUUID() }))
       let populated = false
       try {
         let page = await context.newPage()
         await page.goto(url)
-        await page.locator(selector).fill(token)
+        for (const field of fields) await page.locator(field.selector).fill(field.token)
+        for (const field of fields) {
+          if (await page.locator(field.selector).inputValue() !== field.token) {
+            throw new Error('Synthetic input did not match the expected value')
+          }
+        }
         populated = true
         await page.waitForTimeout(settleMs)
         page = (await interrupt(page, context, url)) ?? page
-        const restored = await page.locator(selector).inputValue({ timeout: 5000 })
-        results.push({ name, status: restored === token ? 'pass' : 'lost' })
+        const fieldResults = await Promise.all(fields.map(async (field, index) => {
+          try {
+            const restored = await page.locator(field.selector).inputValue({ timeout: 5000 })
+            return { field: index + 1, status: restored === field.token ? 'pass' : 'lost' }
+          } catch {
+            return { field: index + 1, status: 'unverified' }
+          }
+        }))
+        let status = 'pass'
+        if (fieldResults.some(result => result.status === 'unverified')) status = 'unverified'
+        else if (fieldResults.every(result => result.status === 'lost')) status = 'lost'
+        else if (fieldResults.some(result => result.status === 'lost')) status = 'partial'
+        results.push({ name, status, fields: fieldResults })
       } catch {
         results.push({ name, status: populated ? 'unverified' : 'setup-error' })
       } finally {
@@ -58,5 +78,6 @@ export async function audit({ url, selector, settleMs = 500, checks = Object.key
     await browser.close()
   }
 }
+
 
 

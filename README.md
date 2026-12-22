@@ -2,7 +2,7 @@
 
 Find out whether your web app preserves drafts when a user is interrupted.
 
-DraftCrash fills a selected field with synthetic text, interrupts the session, and compares the restored value with the original. It never clicks Submit. Use a local or authorized test environment with synthetic data.
+DraftCrash fills selected fields with synthetic text, interrupts the session, and compares the restored value with the original. It never clicks Submit. Use a local or authorized test environment with synthetic data.
 
 ## Quick start
 
@@ -29,7 +29,7 @@ Create draftcrash.json:
 }
 ```
 
-Optionally set "checks" to an array such as ["reload", "reopen"] to run only selected scenarios. Run npm run audit. The command exits 1 if any scenario fails or cannot be verified and 2 for configuration or execution errors.
+Use "selectors": ["#draft", "#notes"] for a multi-field audit. Fields are reported by their 1-based index, and mixed recovery is marked partial. Optionally set "checks" to an array such as ["reload", "reopen"] to run only selected scenarios. Run npm run audit. The command exits 1 if any scenario fails or cannot be verified and 2 for configuration or execution errors.
 
 ## Current checks
 
@@ -41,11 +41,12 @@ Results distinguish verified recovery, observed loss, setup errors and unverifie
 
 ## Development roadmap
 
-- Multiple fields and baseline snapshots
+- Baseline snapshots
 - Browser process restart and persistent profiles
 - Controlled API failures and delayed responses
 - Session expiration and multi-tab conflicts
 - HTML reports and CI regression comparisons
 
 Initial prototype developed with AI assistance, tested against synthetic fixtures.
+
 

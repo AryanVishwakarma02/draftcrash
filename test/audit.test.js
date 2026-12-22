@@ -30,3 +30,17 @@ test('rejects invalid scenario selections', async () => {
   }
 })
 
+
+test('detects partial draft recovery across fields', async () => {
+  const { server, url } = await startDemo()
+  try {
+    const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+    const results = await audit({ url: url + '/partial', selectors: ['#draft', '#notes'],
+      checks: ['reload'], settleMs: 0, launchOptions })
+    assert.equal(results[0].status, 'partial')
+    assert.deepEqual(results[0].fields, [{ field: 1, status: 'pass' }, { field: 2, status: 'lost' }])
+    assert.doesNotMatch(JSON.stringify(results), /DraftCrash test/)
+  } finally {
+    server.close()
+  }
+})
