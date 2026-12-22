@@ -20,6 +20,13 @@ export async function startDemo() {
 <label for="draft">Write an answer</label><textarea id="draft"></textarea><label for="notes">Extra notes</label><textarea id="notes"></textarea><label for="password">Password</label><input id="password" type="password">
 <output id="state" aria-live="polite"></output>
 <script>
+  if (location.pathname === '/keyboard') {
+    const editor = document.createElement('article');
+    editor.contentEditable = 'true';
+    editor.innerText = localStorage.getItem('article') || 'Start writing';
+    editor.addEventListener('keyup', () => localStorage.setItem('article', editor.innerText));
+    document.body.append(editor);
+  }
   const draft = document.querySelector('#draft');
   if (location.pathname === '/false-saved' || location.pathname === '/fallback') {
     const state = document.querySelector('#state');

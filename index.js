@@ -9,6 +9,29 @@ function requireSuccessfulNavigation(response) {
   if (!response?.ok()) throw new Error('Document navigation did not return a successful HTTP status')
 }
 
+async function readField(locator, field, options) {
+  if (field.editableRegion) return (await locator.innerText(options)).replaceAll('\u00a0', ' ')
+  return locator.inputValue(options)
+}
+
+async function writeDraft(page, fields) {
+  for (const field of fields) {
+    const locator = page.locator(field.selector)
+    if (field.editableRegion) {
+      // Editors such as ZenPen persist on keyup.
+      await locator.fill('')
+      await locator.pressSequentially(field.token)
+    } else {
+      await locator.fill(field.token)
+    }
+  }
+  for (const field of fields) {
+    if (await readField(page.locator(field.selector), field) !== field.token) {
+      throw new Error('Synthetic input did not match the expected value')
+    }
+  }
+}
+
 export const scenarios = {
   reload: async (page) => { requireSuccessfulNavigation(await page.reload()) },
   reopen: async (page, context, url) => {
@@ -29,10 +52,8 @@ export const scenarios = {
     try {
       for (const field of fields) {
         field.token = 'DraftCrash offline edit ' + randomUUID()
-        const locator = page.locator(field.selector)
-        await locator.fill(field.token)
-        if (await locator.inputValue() !== field.token) throw new Error('Offline edit could not be entered')
       }
+      await writeDraft(page, fields)
       await page.waitForTimeout(settleMs)
     } finally {
       await context.setOffline(false)
@@ -111,18 +132,16 @@ export async function audit({
         requireSuccessfulNavigation(await page.goto(url))
         for (const field of fields) {
           const locator = page.locator(field.selector)
-          const safeType = await locator.evaluate(element =>
-            element instanceof HTMLTextAreaElement ||
-            (element instanceof HTMLInputElement && ['text', 'search'].includes(element.type)))
-          if (!safeType) throw new Error('Only text inputs and text areas can be audited')
+          const kind = await locator.evaluate(element => {
+            if (element instanceof HTMLInputElement) return ['text', 'search'].includes(element.type) ? 'input' : null
+            if (element instanceof HTMLTextAreaElement) return 'input'
+            if (element.isContentEditable && element.hasAttribute('contenteditable')) return 'editor'
+          })
+          if (!kind) throw new Error('Unsupported draft field')
+          field.editableRegion = kind === 'editor'
         }
         if (failure) await interceptSaves(page, savePath, evidence)
-        for (const field of fields) await page.locator(field.selector).fill(field.token)
-        for (const field of fields) {
-          if (await page.locator(field.selector).inputValue() !== field.token) {
-            throw new Error('Synthetic input did not match the expected value')
-          }
-        }
+        await writeDraft(page, fields)
         populated = true
         await page.waitForTimeout(settleMs)
         if (failure) {
@@ -135,12 +154,16 @@ export async function audit({
         }
         page = (await interrupt(page, context, url, fields, settleMs, openProfile)) ?? page
         const fieldResults = await Promise.all(fields.map(async (field, index) => {
+          const locator = page.locator(field.selector)
           try {
-            const locator = page.locator(field.selector)
-            await expect(locator).toHaveValue(field.token, { timeout: restoreMs })
+            if (field.editableRegion) {
+              await expect(locator).toHaveText(field.token, { useInnerText: true, timeout: restoreMs })
+            } else {
+              await expect(locator).toHaveValue(field.token, { timeout: restoreMs })
+            }
             return { field: index + 1, status: 'pass' }
           } catch {
-            const restored = await page.locator(field.selector).inputValue({ timeout: 500 }).catch(() => null)
+            const restored = await readField(locator, field, { timeout: 500 }).catch(() => null)
             return { field: index + 1, status: restored === null ? 'unverified' : restored === field.token ? 'pass' : 'lost' }
           }
         }))

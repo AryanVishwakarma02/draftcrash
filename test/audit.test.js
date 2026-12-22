@@ -28,6 +28,18 @@ test('a session draft survives reload but disappears after a browser restart', a
   assert.deepEqual(results.map(result => result.status), ['pass', 'lost'])
 })
 
+test('edits contenteditable drafts saved on keyup and detects an unsaved sibling', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  const results = await audit({ url: url + '/keyboard', selectors: ['article', '#draft'],
+    checks: ['reload', 'offlineEdit'], settleMs: 0, restoreMs: 300, launchOptions })
+  for (const result of results) {
+    assert.equal(result.status, 'partial')
+    assert.deepEqual(result.fields.map(field => field.status), ['pass', 'lost'])
+  }
+})
+
 test('rejects a non-web URL', async () => {
   await assert.rejects(audit({ url: 'file:///example', selector: '#draft' }), /HTTP/)
 })

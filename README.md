@@ -2,7 +2,7 @@
 
 Find out whether your web app preserves drafts when a user is interrupted.
 
-DraftCrash fills selected fields with synthetic text, interrupts the session, and compares the restored value with the original. It never clicks Submit. Use a local or authorized test environment with synthetic data. Only text/search inputs and text areas are supported. Credential fields are rejected.
+DraftCrash fills selected fields with synthetic text, interrupts the session, and compares the restored value with the original. It never clicks Submit. Use a local or authorized test environment with synthetic data. Supported fields include text and search inputs, text areas and explicit `contenteditable` regions. DraftCrash checks the visible text of editable regions. Formatting and embedded media are outside this check. Password inputs are rejected.
 
 ## Quick start
 
@@ -65,6 +65,32 @@ To test your own editor, put the following in `draftcrash.json` and run `npm run
 The optional `saveFailure` check intercepts same-origin fetch and XHR writes (POST, PUT or PATCH) to the exact path, ignoring query strings. It returns HTTP 503 during editing. Use a dedicated draft endpoint in a disposable test environment. Other requests, including retries after the observation window, can reach the server.
 
 Choose a `settleMs` longer than your autosave debounce. If zero requests match, the result is unverified. The optional `savedSelector` should match only the successful state. DraftCrash samples its visibility immediately before reloading. A recovered local copy can pass even when the server rejected the save. JSON evidence contains the rejection count and, when configured, indicator visibility.
+
+## Open-source editor results
+
+DraftCrash ran five interruptions against unmodified local copies of two browser editors. Each row uses a fresh browser context per scenario and a 1,500 ms recovery window. These results came from headless Microsoft Edge on Windows.
+
+| Editor and revision | Wait after edit | Reload | New tab | Restart | Offline edit | Offline reload |
+| --- | ---: | --- | --- | --- | --- | --- |
+| [Notepad](https://github.com/LevelUpInc/notepad/tree/4d7c122b7d9a37010d64e4fce7aeba4aaae693eb) | 500 ms | Lost | Lost | Lost | Lost | Lost |
+| Notepad, same revision | 1,200 ms | Pass | Pass | Pass | Pass | Pass |
+| [ZenPen](https://github.com/tholman/zenpen/tree/b39f57bbf505890bc6371700a1c532c58d1a59c0) | 500 ms | Pass | Pass | Pass | Pass | Pass |
+
+[Notepad schedules its local write 800 ms after input](https://github.com/LevelUpInc/notepad/blob/4d7c122b7d9a37010d64e4fce7aeba4aaae693eb/script.js#L54-L65). Interrupting at 500 ms exposed the window before that write. The test measures text recovery after an interruption proceeds. It does not evaluate whether a user would heed the app’s unsaved-changes warning.
+
+[ZenPen saves on key release](https://github.com/tholman/zenpen/blob/b39f57bbf505890bc6371700a1c532c58d1a59c0/js/editor.js#L37-L44). DraftCrash types into both the title and article, then checks each field independently.
+
+### Reproduce the comparison
+
+After the quick start, run these commands from the repository root. Clone each app once.
+
+```sh
+git clone https://github.com/LevelUpInc/notepad.git reports/upstream/notepad
+git clone https://github.com/tholman/zenpen.git reports/upstream/zenpen
+npm run test:upstream
+```
+
+The runner serves pinned Git objects on loopback with external scripts and connections blocked. It writes HTML and JSON reports to `reports/` using the project name and delay. Set `BROWSER_CHANNEL=msedge` to use installed Edge instead of bundled Chromium. The command measures recovery, so observed loss is a valid result. A setup error or unverified scenario causes a nonzero exit.
 
 ## Development roadmap
 
