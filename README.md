@@ -29,7 +29,7 @@ Create draftcrash.json:
 }
 ```
 
-Use "selectors": ["#draft", "#notes"] for a multi-field audit. Fields are reported by their 1-based index, and mixed recovery is marked partial. Optionally set "checks" to an array such as ["reload", "reopen"] to run only selected scenarios. Run npm run audit. The CLI saves a versioned JSON report in reports/draftcrash.json, with scenario outcomes and per-field evidence. The command exits 1 if any scenario fails or cannot be verified and 2 for configuration or execution errors.
+Use "selectors": ["#draft", "#notes"] for a multi-field audit. Fields are reported by their 1-based index, and mixed recovery is marked partial. Optionally set "checks" to an array such as ["reload", "reopen"] to run only selected scenarios. Run npm run audit. The CLI saves a versioned JSON report in reports/draftcrash.json, with scenario outcomes and per-field evidence. Open reports/draftcrash.html for a filterable visual report that works offline. The command exits 1 if any scenario fails or cannot be verified and 2 for configuration or execution errors.
 
 ## Current checks
 
@@ -46,9 +46,10 @@ Set "restoreMs" (default 1500 ms) to allow time for asynchronous restoration aft
 - Browser process restart and persistent profiles
 - Controlled API failures and delayed responses
 - Session expiration and multi-tab conflicts
-- HTML reports and CI regression comparisons
+- CI regression comparisons
 
 Initial prototype developed with AI assistance, tested against synthetic fixtures.
+
 
 
 
