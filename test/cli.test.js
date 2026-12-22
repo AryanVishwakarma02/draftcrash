@@ -1,0 +1,38 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { startDemo } from '../demo/server.js'
+
+const run = promisify(execFile)
+const cli = fileURLToPath(new URL('../cli.js', import.meta.url))
+
+test('CLI writes real browser reports and returns appropriate exit codes', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'draftcrash-cli-'))
+  const { server, url } = await startDemo()
+  try {
+    const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+    for (const [path, status, expectedExit] of [['healthy', 'pass', 0], ['broken', 'lost', 1]]) {
+      const config = { url: url + '/' + path, selector: '#draft', checks: ['reload'],
+        settleMs: 0, restoreMs: 100, launchOptions }
+      await writeFile(join(folder, 'draftcrash.json'), JSON.stringify(config))
+      const exit = await run(process.execPath, [cli], { cwd: folder }).then(() => 0, error => error.code)
+      assert.equal(exit, expectedExit)
+      const report = JSON.parse(await readFile(join(folder, 'reports/draftcrash.json'), 'utf8'))
+      assert.equal(report.scenarios[0].status, status)
+      const html = await readFile(join(folder, 'reports/draftcrash.html'), 'utf8')
+      assert.match(html, /Scenario evidence/)
+      assert.doesNotMatch(html, /DraftCrash test/)
+    }
+    await writeFile(join(folder, 'draftcrash.json'), '{}')
+    const invalid = await run(process.execPath, [cli], { cwd: folder }).then(() => 0, error => error.code)
+    assert.equal(invalid, 2)
+  } finally {
+    server.close()
+    await rm(folder, { recursive: true, force: true })
+  }
+})

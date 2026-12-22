@@ -15,7 +15,7 @@ npm run demo
 npm test
 ```
 
-The demo compares a persistent draft with a deliberately broken implementation.
+The demo runs four real browser fixtures: healthy, broken, partial recovery, and online-only autosave. Open reports/demo-healthy.html or reports/demo-partial.html to inspect the resulting evidence.
 
 ## Audit your app
 
@@ -49,6 +49,7 @@ Set "restoreMs" (default 1500 ms) to allow time for asynchronous restoration aft
 - CI regression comparisons
 
 Initial prototype developed with AI assistance, tested against synthetic fixtures.
+
 
 
 
