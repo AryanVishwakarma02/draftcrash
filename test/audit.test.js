@@ -9,10 +9,10 @@ test('draft audit detects loss and verified recovery', async () => {
     const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
     for (const [path, expected] of [['/healthy', 'pass'], ['/broken', 'lost']]) {
       const results = await audit({ url: url + path, selector: '#draft', settleMs: 0, launchOptions })
-      assert.equal(results.length, 3)
+      assert.equal(results.length, 4)
       const single = await audit({ url: url + path, selector: '#draft', checks: ['reload'], settleMs: 0, launchOptions })
       assert.deepEqual(single.map(result => [result.name, result.status]), [['reload', expected]])
-      assert.deepEqual(results.map(result => result.status), [expected, expected, expected])
+      assert.deepEqual(results.map(result => result.status), [expected, expected, expected, expected])
     }
   } finally {
     server.close()
@@ -64,6 +64,19 @@ test('refuses to fill password fields', async () => {
     const results = await audit({ url: url + '/healthy', selectors: ['#draft', '#password'],
       checks: ['reload'], settleMs: 0, launchOptions })
     assert.deepEqual(results, [{ name: 'reload', status: 'setup-error' }])
+  } finally {
+    server.close()
+  }
+})
+
+
+test('finds stale drafts when offline edits are discarded', async () => {
+  const { server, url } = await startDemo()
+  try {
+    const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+    const results = await audit({ url: url + '/online-only', selector: '#draft',
+      checks: ['reload', 'offlineEdit'], settleMs: 0, restoreMs: 100, launchOptions })
+    assert.deepEqual(results.map(result => result.status), ['pass', 'lost'])
   } finally {
     server.close()
   }

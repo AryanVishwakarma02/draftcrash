@@ -10,6 +10,21 @@ export const scenarios = {
     await reopened.goto(url)
     return reopened
   },
+  offlineEdit: async (page, context, _url, fields, settleMs) => {
+    await context.setOffline(true)
+    try {
+      for (const field of fields) {
+        field.token = 'DraftCrash offline edit ' + randomUUID()
+        const locator = page.locator(field.selector)
+        await locator.fill(field.token)
+        if (await locator.inputValue() !== field.token) throw new Error('Offline edit could not be entered')
+      }
+      await page.waitForTimeout(settleMs)
+    } finally {
+      await context.setOffline(false)
+    }
+    await page.reload()
+  },
   offlineReload: async (page, context) => {
     await context.setOffline(true)
     try {
@@ -62,7 +77,7 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
         }
         populated = true
         await page.waitForTimeout(settleMs)
-        page = (await interrupt(page, context, url)) ?? page
+        page = (await interrupt(page, context, url, fields, settleMs)) ?? page
         const fieldResults = await Promise.all(fields.map(async (field, index) => {
           try {
             const locator = page.locator(field.selector)
@@ -89,6 +104,7 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
     await browser.close()
   }
 }
+
 
 
 

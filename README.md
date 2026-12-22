@@ -35,6 +35,7 @@ Use "selectors": ["#draft", "#notes"] for a multi-field audit. Fields are report
 
 - Page reload
 - Closing and reopening a tab in the same browser session
+- Editing an existing draft while offline, then reconnecting and reloading
 - Reload during network loss and recovery after reconnecting
 
 Set "restoreMs" (default 1500 ms) to allow time for asynchronous restoration after an interruption. Loss describes the value observed within that recovery window. Results distinguish verified recovery, observed loss, setup errors and unverified recovery. The audit runs each scenario in an isolated browser context and does not record entered values.
@@ -48,6 +49,7 @@ Set "restoreMs" (default 1500 ms) to allow time for asynchronous restoration aft
 - HTML reports and CI regression comparisons
 
 Initial prototype developed with AI assistance, tested against synthetic fixtures.
+
 
 
 
