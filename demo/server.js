@@ -16,6 +16,10 @@ export async function startDemo() {
 <label for="draft">Write an answer</label><textarea id="draft"></textarea><label for="notes">Extra notes</label><textarea id="notes"></textarea><label for="password">Password</label><input id="password" type="password">
 <script>
   const draft = document.querySelector('#draft');
+  if (location.pathname === '/session-only') {
+    draft.value = sessionStorage.getItem('draft') || '';
+    draft.addEventListener('input', () => sessionStorage.setItem('draft', draft.value));
+  }
   const notes = document.querySelector('#notes');
   ${request.url === '/online-only' ? "draft.value = localStorage.getItem('draft') || ''; draft.addEventListener('input', () => { if (navigator.onLine) localStorage.setItem('draft', draft.value); });" : ''}
   ${request.url === '/delayed' ? "const pending = localStorage.getItem('draft'); if (pending) setTimeout(() => draft.value = pending, 250); draft.addEventListener('input', () => localStorage.setItem('draft', draft.value));" : ''}
@@ -26,8 +30,3 @@ export async function startDemo() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   return { server, url: 'http://127.0.0.1:' + server.address().port }
 }
-
-
-
-
-

@@ -33,28 +33,23 @@ Use "selectors": ["#draft", "#notes"] for a multi-field audit. Fields are report
 
 ## Current checks
 
-- Page reload
-- Closing and reopening a tab in the same browser session
-- Editing an existing draft while offline, then reconnecting and reloading
-- Reload during network loss and recovery after reconnecting
+| Check | What the browser does |
+| --- | --- |
+| `reload` | Refreshes the current tab. |
+| `reopen` | Closes the tab and opens the same URL in a new tab. |
+| `restart` | Closes Chromium cleanly, launches a new process with the same temporary profile and reopens the editor. |
+| `offlineEdit` | Changes the draft offline, reconnects and reloads. |
+| `offlineReload` | Attempts an offline reload and checks recovery after reconnecting. |
+
+The restart check removes its temporary profile after each run. It tests a normal browser shutdown. Abrupt process termination and power loss are outside this check.
 
 Set "restoreMs" (default 1500 ms) to allow time for asynchronous restoration after an interruption. Loss describes the value observed within that recovery window. Results distinguish verified recovery, observed loss, setup errors and unverified recovery, including failed document navigation. The audit runs each scenario in an isolated browser context and does not record entered values.
 
 ## Development roadmap
 
 - Baseline snapshots
-- Browser process restart and persistent profiles
 - Controlled API failures and delayed responses
 - Session expiration and multi-tab conflicts
 - CI regression comparisons
 
 Initial prototype developed with AI assistance, tested against synthetic fixtures.
-
-
-
-
-
-
-
-
-

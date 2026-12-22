@@ -9,14 +9,23 @@ test('draft audit detects loss and verified recovery', async () => {
     const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
     for (const [path, expected] of [['/healthy', 'pass'], ['/broken', 'lost']]) {
       const results = await audit({ url: url + path, selector: '#draft', settleMs: 0, launchOptions })
-      assert.equal(results.length, 4)
+      assert.deepEqual(results.map(result => result.name), ['reload', 'reopen', 'restart', 'offlineEdit', 'offlineReload'])
       const single = await audit({ url: url + path, selector: '#draft', checks: ['reload'], settleMs: 0, launchOptions })
       assert.deepEqual(single.map(result => [result.name, result.status]), [['reload', expected]])
-      assert.deepEqual(results.map(result => result.status), [expected, expected, expected, expected])
+      assert.deepEqual(results.map(result => result.status), Array(5).fill(expected))
     }
   } finally {
     server.close()
   }
+})
+
+test('a session draft survives reload but disappears after a browser restart', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  const results = await audit({ url: url + '/session-only', selector: '#draft',
+    checks: ['reload', 'restart'], settleMs: 0, restoreMs: 300, launchOptions })
+  assert.deepEqual(results.map(result => result.status), ['pass', 'lost'])
 })
 
 test('rejects a non-web URL', async () => {

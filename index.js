@@ -1,5 +1,8 @@
 import { chromium } from 'playwright'
 import { expect } from 'playwright/test'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
 function requireSuccessfulNavigation(response) {
@@ -13,6 +16,13 @@ export const scenarios = {
     const reopened = await context.newPage()
     requireSuccessfulNavigation(await reopened.goto(url))
     return reopened
+  },
+  restart: async (_page, context, url, _fields, _settleMs, restartBrowser) => {
+    await context.close()
+    const restarted = await restartBrowser()
+    const page = restarted.pages()[0] ?? await restarted.newPage()
+    requireSuccessfulNavigation(await page.goto(url))
+    return page
   },
   offlineEdit: async (page, context, _url, fields, settleMs) => {
     await context.setOffline(true)
@@ -52,19 +62,25 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
   if (!Number.isFinite(settleMs) || settleMs < 0 || settleMs > 30000) throw new Error('Invalid settleMs')
   if (!Number.isFinite(restoreMs) || restoreMs < 1 || restoreMs > 30000) throw new Error('Invalid restoreMs')
   if (!Array.isArray(checks) || !checks.length || new Set(checks).size !== checks.length ||
-      checks.some(name => !Object.hasOwn(scenarios, name))) {
+      checks.some(name => typeof name !== 'string' || !Object.hasOwn(scenarios, name))) {
     throw new Error('checks must contain unique supported scenario names')
   }
-  const browser = await chromium.launch(launchOptions)
+  const browser = checks.some(name => name !== 'restart') ? await chromium.launch(launchOptions) : null
   try {
     const results = []
     for (const name of checks) {
       const interrupt = scenarios[name]
-      const context = await browser.newContext()
+      const profile = name === 'restart' ? await mkdtemp(join(tmpdir(), 'draftcrash-profile-')) : null
+      let context
+      async function openProfile() {
+        context = await chromium.launchPersistentContext(profile, launchOptions)
+        return context
+      }
       const fields = selectors.map(selector => ({ selector, token: 'DraftCrash test ' + randomUUID() }))
       let populated = false
       try {
-        let page = await context.newPage()
+        context = profile ? await openProfile() : await browser.newContext()
+        let page = context.pages()[0] ?? await context.newPage()
         requireSuccessfulNavigation(await page.goto(url))
         for (const field of fields) {
           const locator = page.locator(field.selector)
@@ -81,7 +97,7 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
         }
         populated = true
         await page.waitForTimeout(settleMs)
-        page = (await interrupt(page, context, url, fields, settleMs)) ?? page
+        page = (await interrupt(page, context, url, fields, settleMs, openProfile)) ?? page
         const fieldResults = await Promise.all(fields.map(async (field, index) => {
           try {
             const locator = page.locator(field.selector)
@@ -100,18 +116,15 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
       } catch {
         results.push({ name, status: populated ? 'unverified' : 'setup-error' })
       } finally {
-        await context.close()
+        try {
+          await context?.close()
+        } finally {
+          if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 3 })
+        }
       }
     }
     return results
   } finally {
-    await browser.close()
+    await browser?.close()
   }
 }
-
-
-
-
-
-
-
