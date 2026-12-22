@@ -29,7 +29,7 @@ Create draftcrash.json:
 }
 ```
 
-Run npm run audit. The command exits 1 if any scenario fails or cannot be verified and 2 for configuration or execution errors.
+Optionally set "checks" to an array such as ["reload", "reopen"] to run only selected scenarios. Run npm run audit. The command exits 1 if any scenario fails or cannot be verified and 2 for configuration or execution errors.
 
 ## Current checks
 
@@ -48,3 +48,4 @@ Results distinguish verified recovery, observed loss, setup errors and unverifie
 - HTML reports and CI regression comparisons
 
 Initial prototype developed with AI assistance, tested against synthetic fixtures.
+

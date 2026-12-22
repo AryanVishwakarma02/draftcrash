@@ -10,6 +10,8 @@ test('draft audit detects loss and verified recovery', async () => {
     for (const [path, expected] of [['/healthy', 'pass'], ['/broken', 'lost']]) {
       const results = await audit({ url: url + path, selector: '#draft', settleMs: 0, launchOptions })
       assert.equal(results.length, 3)
+      const single = await audit({ url: url + path, selector: '#draft', checks: ['reload'], settleMs: 0, launchOptions })
+      assert.deepEqual(single.map(result => [result.name, result.status]), [['reload', expected]])
       assert.deepEqual(results.map(result => result.status), [expected, expected, expected])
     }
   } finally {
@@ -20,3 +22,11 @@ test('draft audit detects loss and verified recovery', async () => {
 test('rejects a non-web URL', async () => {
   await assert.rejects(audit({ url: 'file:///example', selector: '#draft' }), /HTTP/)
 })
+
+test('rejects invalid scenario selections', async () => {
+  const config = { url: 'http://localhost:3000', selector: '#draft' }
+  for (const checks of [[], ['unknown'], ['reload', 'reload'], ['constructor']]) {
+    await assert.rejects(audit({ ...config, checks }), /unique supported scenario/)
+  }
+})
+

@@ -22,14 +22,19 @@ export const scenarios = {
   },
 }
 
-export async function audit({ url, selector, settleMs = 500, launchOptions = {} }) {
+export async function audit({ url, selector, settleMs = 500, checks = Object.keys(scenarios), launchOptions = {} }) {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) throw new Error('An HTTP(S) URL is required')
   if (typeof selector !== 'string' || !selector.trim()) throw new Error('A draft field selector is required')
   if (!Number.isFinite(settleMs) || settleMs < 0 || settleMs > 30000) throw new Error('Invalid settleMs')
+  if (!Array.isArray(checks) || !checks.length || new Set(checks).size !== checks.length ||
+      checks.some(name => !Object.hasOwn(scenarios, name))) {
+    throw new Error('checks must contain unique supported scenario names')
+  }
   const browser = await chromium.launch(launchOptions)
   try {
     const results = []
-    for (const [name, interrupt] of Object.entries(scenarios)) {
+    for (const name of checks) {
+      const interrupt = scenarios[name]
       const context = await browser.newContext()
       const token = 'DraftCrash test ' + randomUUID()
       let populated = false
@@ -53,4 +58,5 @@ export async function audit({ url, selector, settleMs = 500, launchOptions = {} 
     await browser.close()
   }
 }
+
 
