@@ -2,12 +2,16 @@ import { chromium } from 'playwright'
 import { expect } from 'playwright/test'
 import { randomUUID } from 'node:crypto'
 
+function requireSuccessfulNavigation(response) {
+  if (!response?.ok()) throw new Error('Document navigation did not return a successful HTTP status')
+}
+
 export const scenarios = {
-  reload: async (page) => { await page.reload() },
+  reload: async (page) => { requireSuccessfulNavigation(await page.reload()) },
   reopen: async (page, context, url) => {
     await page.close()
     const reopened = await context.newPage()
-    await reopened.goto(url)
+    requireSuccessfulNavigation(await reopened.goto(url))
     return reopened
   },
   offlineEdit: async (page, context, _url, fields, settleMs) => {
@@ -23,7 +27,7 @@ export const scenarios = {
     } finally {
       await context.setOffline(false)
     }
-    await page.reload()
+    requireSuccessfulNavigation(await page.reload())
   },
   offlineReload: async (page, context) => {
     await context.setOffline(true)
@@ -34,7 +38,7 @@ export const scenarios = {
     } finally {
       await context.setOffline(false)
     }
-    await page.reload()
+    requireSuccessfulNavigation(await page.reload())
   },
 }
 
@@ -61,7 +65,7 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
       let populated = false
       try {
         let page = await context.newPage()
-        await page.goto(url)
+        requireSuccessfulNavigation(await page.goto(url))
         for (const field of fields) {
           const locator = page.locator(field.selector)
           const safeType = await locator.evaluate(element =>
@@ -104,6 +108,7 @@ export async function audit({ url, selector, selectors = [selector], settleMs = 
     await browser.close()
   }
 }
+
 
 
 

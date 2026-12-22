@@ -3,6 +3,12 @@ import { createServer } from 'node:http'
 export async function startDemo() {
   const server = createServer((request, response) => {
     const recover = ['/healthy', '/partial'].includes(request.url)
+    if (request.url === '/unavailable' && request.headers.cookie?.includes('visited=1')) {
+      response.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8' })
+      response.end('<label for="draft">Draft</label><textarea id="draft"></textarea>')
+      return
+    }
+    if (request.url === '/unavailable') response.setHeader('Set-Cookie', 'visited=1; Path=/')
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
     response.end(`<!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Draft recovery demo</title>
@@ -20,6 +26,7 @@ export async function startDemo() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   return { server, url: 'http://127.0.0.1:' + server.address().port }
 }
+
 
 
 

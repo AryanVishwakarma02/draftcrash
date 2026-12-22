@@ -81,3 +81,15 @@ test('finds stale drafts when offline edits are discarded', async () => {
     server.close()
   }
 })
+
+test('reports unverified recovery when the server returns an error page', async () => {
+  const { server, url } = await startDemo()
+  try {
+    const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+    const results = await audit({ url: url + '/unavailable', selector: '#draft',
+      checks: ['reload'], settleMs: 0, launchOptions })
+    assert.deepEqual(results, [{ name: 'reload', status: 'unverified' }])
+  } finally {
+    server.close()
+  }
+})
