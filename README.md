@@ -33,6 +33,18 @@ Create draftcrash.json:
 
 Use "selectors": ["#draft", "#notes"] for a multi-field audit. Fields are reported by their 1-based index, and mixed recovery is marked partial. Optionally set "checks" to an array such as ["reload", "reopen"] to run only selected scenarios. Run npm run audit. The CLI saves a versioned JSON report in reports/draftcrash.json, with scenario outcomes and per-field evidence. Open reports/draftcrash.html for a filterable visual report that works offline. The command exits 1 if any scenario fails or cannot be verified and 2 for configuration or execution errors.
 
+## Choose a browser
+
+Run `npx playwright install firefox webkit` and set `"browser": "firefox"` or `"browser": "webkit"` in your JSON file. Chromium is the default. The CLI, demo, benchmarks and tests also accept the `DRAFTCRASH_BROWSER` environment variable. Explicit JSON settings win. Clear `BROWSER_CHANNEL` when switching away from Chromium. Reports record the selected engine.
+
+Firefox can restore form values itself on reload. The demo disables this on its text areas to isolate app storage. Real audits leave the page settings intact, so a pass measures what the user gets back regardless of which layer restored it.
+
+### Native Safari on macOS
+
+[Playwright WebKit](https://playwright.dev/docs/browsers#webkit) and Apple Safari are separate targets. For Safari, install the optional client with `npm install --no-save selenium-webdriver@4.35.0`, [enable SafariDriver](https://www.selenium.dev/documentation/webdriver/browsers/safari/) with `safaridriver --enable` and set `"browser": "safari"` before running `npm run audit`.
+
+Native Safari supports reload and timing sweeps with one main-page CSS selector matching a textarea or text/search input. Other scenarios, frames, rich editors and Playwright launch options are outside this mode. HTTP error detection depends on Safari exposing the navigation response status.
+
 ## Compare autosave timing
 
 Set `"settleMs": [500, 700, 900, 1200]` in the audit configuration to repeat every selected check at four delays. The HTML report compares all delays side by side. Filter the evidence below it to inspect individual failures. JSON includes `settleMs` on each trial when you supply an array. A single number keeps the original report format.
@@ -45,7 +57,7 @@ Each check starts with a fresh browser context. You can specify up to ten distin
 | --- | --- |
 | `reload` | Refreshes the current tab. |
 | `reopen` | Closes the tab and opens the same URL in a new tab. |
-| `restart` | Closes Chromium cleanly, launches a new process with the same temporary profile and reopens the editor. |
+| `restart` | Closes the browser cleanly, launches a new process with the same temporary profile and reopens the editor. |
 | `offlineEdit` | Changes the draft offline, reconnects and reloads. |
 | `offlineReload` | Attempts an offline reload and checks recovery after reconnecting. |
 
@@ -132,6 +144,35 @@ npm run test:upstream -- --large
 ```
 
 Open `reports/swagger-editor-timing.html`, `reports/TiddlyWiki5-timing.html` and `reports/markdown-editor-timing.html`. The separate manual-save and OpenAPI storage checks are outside the automated suite.
+
+### IDE recovery
+
+The [IDE benchmark](demo/ide.js) wrote a synthetic line, waited 2,500 ms and reloaded or closed and reopened the tab. Each cell covers one run of each interruption on Windows. The recovery window was 10 seconds.
+
+| Local app | Edge (Chromium) | Firefox | WebKit |
+| --- | --- | --- | --- |
+| [VS Code Web](https://github.com/microsoft/vscode/tree/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d) 1.151.1, untitled file | 2/2 | 2/2 | 2/2 |
+| [JupyterLab 4.5.2](https://github.com/jupyterlab/jupyterlab/tree/v4.5.2), unsaved text file | 0/2 | 0/2 | 0/2 |
+
+The benchmark accepts the browser's leave-page prompt. A separate WebKit check with Ctrl+S confirmed JupyterLab wrote the file and recovered it after reload. These results measure short interruptions. They do not establish a general autosave failure.
+
+To reproduce, start VS Code in one terminal from the repository root.
+
+```sh
+npm install --prefix reports/code --ignore-scripts @vscode/test-web@0.0.81
+cd reports/code
+node node_modules/@vscode/test-web --browser none --quality stable --commit 5333c1dd678257d8b3d71cbd683e0923ad2d3d0d --host 127.0.0.1 --port 38121
+```
+
+In a second terminal, create an empty directory containing only a disposable `draft.txt`. Run the following from that directory with uv installed. Keep the generated login token private.
+
+```sh
+uv tool run --python 3.12 --from jupyterlab==4.5.2 jupyter-lab --no-browser --ip=127.0.0.1 --port=38122 --ServerApp.port_retries=0 --ServerApp.terminals_enabled=False
+```
+
+In a third terminal at the DraftCrash root set `JUPYTER_TOKEN` to the token from the local server and `DRAFTCRASH_BROWSER` to the desired Playwright engine. Run `node demo/ide.js`. Reports use the browser and app names. Stop both servers with Ctrl+C when finished.
+
+The JavaScript-only `openDraft(page, url)` callback runs once per trial and must return the initial navigation response. VS Code uses it to create an untitled document. Reopening skips the callback to avoid creating another document. Select a single visible `.monaco-editor` root. The probe compares one visible line, so full multi-line Monaco documents are outside its scope.
 
 ### Retest the Notepad fix
 

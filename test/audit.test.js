@@ -175,3 +175,32 @@ test('reads the editor document in a frame even when the keyboard buffer is empt
   const [tabs] = await audit({ ...config, selectors: ['.CodeMirror'], checks: ['staleTab'] })
   assert.equal(tabs.status, 'pass')
 })
+
+test('opens an untitled Monaco draft once and checks its rendered text after reload', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  let opened = 0
+  const [result] = await audit({
+    url, selector: '.monaco-editor', checks: ['reload'], settleMs: 0, launchOptions,
+    async openDraft(page, url) {
+      opened++
+      await page.addInitScript(() => {
+        window.addEventListener('DOMContentLoaded', () => {
+          const root = document.createElement('div')
+          root.className = 'monaco-editor'
+          root.innerHTML = '<textarea class="inputarea"></textarea><div class="view-lines"></div>'
+          document.body.append(root)
+          const lines = root.lastElementChild
+          lines.textContent = localStorage.draft || ''
+          root.firstElementChild.oninput = event => {
+            lines.textContent = localStorage.draft = event.target.value.replaceAll(' ', '\u00a0')
+          }
+        })
+      })
+      return page.goto(url)
+    },
+  })
+  assert.equal(opened, 1)
+  assert.equal(result.status, 'pass')
+})

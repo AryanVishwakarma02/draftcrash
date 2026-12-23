@@ -10,6 +10,10 @@ function requireSuccessfulNavigation(response) {
 }
 
 async function readField(locator, field, options) {
+  if (field.monaco) {
+    // shortcut: only the visible single-line probe, use a model API for longer documents.
+    return (await locator.locator('.view-lines').innerText(options)).replaceAll('\u00a0', ' ')
+  }
   if (field.codeEditor) {
     return locator.evaluate(element => (element.CodeMirror ?? element.env?.editor)?.getValue() ?? null, undefined, options)
   }
@@ -20,7 +24,11 @@ async function readField(locator, field, options) {
 async function writeDraft(page, fields) {
   for (const field of fields) {
     const locator = field.locate(page)
-    if (field.codeEditor) {
+    if (field.monaco) {
+      const input = locator.locator('textarea.inputarea, .native-edit-context')
+      await input.press('ControlOrMeta+a')
+      await page.keyboard.insertText(field.token)
+    } else if (field.codeEditor) {
       await locator.evaluate(element => {
         const editor = element.CodeMirror ?? element.env.editor
         editor.focus()
@@ -37,14 +45,16 @@ async function writeDraft(page, fields) {
     }
   }
   for (const field of fields) {
-    if (await readField(field.locate(page), field) !== field.token) {
+    if (field.monaco) {
+      await expectDraft(field.locate(page), field, 1500)
+    } else if (await readField(field.locate(page), field) !== field.token) {
       throw new Error('Synthetic input did not match the expected value')
     }
   }
 }
 
 async function expectDraft(locator, field, timeout) {
-  if (field.codeEditor) {
+  if (field.monaco || field.codeEditor) {
     await expect.poll(() => readField(locator, field, { timeout }), { timeout }).toBe(field.token)
   } else if (field.editableRegion) {
     await expect(locator).toHaveText(field.token, { useInnerText: true, timeout })
@@ -128,7 +138,7 @@ async function interceptSaves(page, path, evidence) {
 
 export async function audit({
   url, selector, selectors = [selector], frameSelector, settleMs: timing = 500, restoreMs = 1500,
-  browser: engine = process.env.DRAFTCRASH_BROWSER ?? 'chromium',
+  openDraft, browser: engine = process.env.DRAFTCRASH_BROWSER ?? 'chromium',
   savePath, savedSelector, checks = engine === 'safari' ? ['reload'] : Object.keys(scenarios), launchOptions = {},
 }) {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) throw new Error('An HTTP(S) URL is required')
@@ -159,8 +169,9 @@ export async function audit({
       throw new Error('savedSelector must identify the visible saved state')
     }
   }
+  if (openDraft !== undefined && typeof openDraft !== 'function') throw new Error('openDraft must be a function')
   if (engine === 'safari') {
-    if (selectors.length !== 1 || frameSelector || checks.length !== 1 || checks[0] !== 'reload' || Object.keys(launchOptions).length) {
+    if (openDraft || selectors.length !== 1 || frameSelector || checks.length !== 1 || checks[0] !== 'reload' || Object.keys(launchOptions).length) {
       throw new Error('Native Safari supports reload with one main-page text field and no launchOptions')
     }
     if (process.platform !== 'darwin') throw new Error('Native Safari requires macOS. Use webkit for engine testing.')
@@ -201,17 +212,19 @@ export async function audit({
       try {
         context = profile ? await openProfile() : await browser.newContext()
         let page = context.pages()[0] ?? await context.newPage()
-        requireSuccessfulNavigation(await page.goto(url))
+        requireSuccessfulNavigation(openDraft ? await openDraft(page, url) : await page.goto(url))
         for (const field of fields) {
           const locator = field.locate(page)
           const kind = await locator.evaluate(element => {
             if (element instanceof HTMLInputElement) return ['text', 'search'].includes(element.type) ? 'input' : null
             if (element instanceof HTMLTextAreaElement) return 'input'
+            if (element.matches('.monaco-editor') && element.querySelector('textarea.inputarea, .native-edit-context')) return 'monaco'
             if (element.matches('.ace_editor') && element.env?.editor) return 'code'
             if (element.matches('.CodeMirror') && element.CodeMirror) return 'code'
             if (element.isContentEditable && element.hasAttribute('contenteditable')) return 'editor'
           })
           if (!kind) throw new Error('Unsupported draft field')
+          field.monaco = kind === 'monaco'
           field.codeEditor = kind === 'code'
           field.editableRegion = kind === 'editor'
         }
