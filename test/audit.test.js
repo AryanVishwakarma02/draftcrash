@@ -44,6 +44,12 @@ test('rejects a non-web URL', async () => {
   await assert.rejects(audit({ url: 'file:///example', selector: '#draft' }), /HTTP/)
 })
 
+test('validates all interruption delays before launching a browser', async () => {
+  for (const settleMs of [[], [0, 0], [100, -1], [null], ['500'], [30001], Array.from({ length: 11 }, (_, i) => i)]) {
+    await assert.rejects(audit({ url: 'http://localhost', selector: '#draft', settleMs }), /Invalid settleMs/)
+  }
+})
+
 test('rejects invalid scenario selections', async () => {
   const config = { url: 'http://localhost:3000', selector: '#draft' }
   for (const checks of [[], ['unknown'], ['reload', 'reload'], ['constructor']]) {

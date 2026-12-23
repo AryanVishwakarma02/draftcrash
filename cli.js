@@ -9,9 +9,13 @@ try {
   await mkdir('reports', { recursive: true })
   await writeFile('reports/draftcrash.json', JSON.stringify(report, null, 2) + '\n')
   await writeFile('reports/draftcrash.html', renderReport(report))
-  console.table(results.map(({ name, status }) => ({ name, status })))
+  console.table(results.map(({ name, settleMs, status }) =>
+    settleMs === undefined ? { name, status } : { name, settleMs, status }))
   for (const result of results) {
-    if (result.evidence) console.log(saveFinding(result))
+    if (result.evidence) {
+      const prefix = result.settleMs === undefined ? '' : result.settleMs + ' ms · '
+      console.log(prefix + saveFinding(result))
+    }
   }
   console.log('Reports: reports/draftcrash.json and reports/draftcrash.html')
   if (report.fullyRecovered !== report.scenarioCount) process.exitCode = 1

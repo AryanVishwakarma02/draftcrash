@@ -7,9 +7,9 @@ import { buildReport, renderReport } from '../report.js'
 
 const apps = [
   { repo: 'LevelUpInc/notepad', sha: '4d7c122b7d9a37010d64e4fce7aeba4aaae693eb',
-    selectors: ['#pad'], delays: [500, 1200] },
+    selectors: ['#pad'], delays: [500, 700, 900, 1200] },
   { repo: 'tholman/zenpen', sha: 'b39f57bbf505890bc6371700a1c532c58d1a59c0',
-    selectors: ['header.header', 'article.content'], delays: [500] },
+    selectors: ['header.header', 'article.content'], delays: [100, 500] },
 ]
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff': 'font/woff', '.ttf': 'font/ttf' }
@@ -37,19 +37,25 @@ function serveSnapshot(repo, sha) {
   })
 }
 
+async function writeReport(path, report) {
+  await writeFile(path + '.json', JSON.stringify(report, null, 2) + '\n')
+  await writeFile(path + '.html', renderReport(report))
+}
+
 await mkdir('reports/upstream', { recursive: true })
 const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
 for (const { repo, sha, selectors, delays } of apps) {
   const server = serveSnapshot(repo, sha)
   try {
     await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
+    const url = 'http://127.0.0.1:' + server.address().port
+    const trials = await audit({ url, selectors, settleMs: delays, launchOptions })
+    const prefix = 'reports/' + repo.split('/')[1]
+    await writeReport(prefix + '-timing', { ...buildReport(trials), repo, sha })
     for (const settleMs of delays) {
-      const url = 'http://127.0.0.1:' + server.address().port
-      const results = await audit({ url, selectors, settleMs, launchOptions })
+      const results = trials.filter(row => row.settleMs === settleMs)
       const report = { ...buildReport(results), repo, sha, settleMs }
-      const path = 'reports/' + repo.split('/')[1] + '-' + settleMs
-      await writeFile(path + '.json', JSON.stringify(report, null, 2) + '\n')
-      await writeFile(path + '.html', renderReport(report))
+      await writeReport(prefix + '-' + settleMs, report)
       console.log(repo, settleMs, results.map(row => row.name + '=' + row.status).join(' '))
       if (results.some(row => ['unverified', 'setup-error'].includes(row.status))) process.exitCode = 1
     }

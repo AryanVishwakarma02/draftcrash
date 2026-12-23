@@ -87,7 +87,7 @@ async function interceptSaves(page, path, evidence) {
 }
 
 export async function audit({
-  url, selector, selectors = [selector], settleMs = 500, restoreMs = 1500,
+  url, selector, selectors = [selector], settleMs: timing = 500, restoreMs = 1500,
   savePath, savedSelector, checks = Object.keys(scenarios), launchOptions = {},
 }) {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) throw new Error('An HTTP(S) URL is required')
@@ -96,7 +96,11 @@ export async function audit({
       selectors.some(value => typeof value !== 'string' || !value.trim())) {
     throw new Error('One to twenty unique draft field selectors are required')
   }
-  if (!Number.isFinite(settleMs) || settleMs < 0 || settleMs > 30000) throw new Error('Invalid settleMs')
+  const delays = Array.isArray(timing) ? timing : [timing]
+  if (!delays.length || delays.length > 10 || new Set(delays).size !== delays.length ||
+      delays.some(ms => !Number.isFinite(ms) || ms < 0 || ms > 30000)) {
+    throw new Error('Invalid settleMs. Use 1 to 10 distinct delays between 0 and 30000 ms.')
+  }
   if (!Number.isFinite(restoreMs) || restoreMs < 1 || restoreMs > 30000) throw new Error('Invalid restoreMs')
   if (!Array.isArray(checks) || !checks.length || new Set(checks).size !== checks.length ||
       checks.some(name => typeof name !== 'string' || (name !== 'saveFailure' && !Object.hasOwn(scenarios, name)))) {
@@ -114,7 +118,9 @@ export async function audit({
   const browser = checks.some(name => name !== 'restart') ? await chromium.launch(launchOptions) : null
   try {
     const results = []
-    for (const name of checks) {
+    const runs = delays.flatMap(settleMs => checks.map(name => ({ name, settleMs })))
+    for (const { name, settleMs } of runs) {
+      const trial = Array.isArray(timing) ? { name, settleMs } : { name }
       const failure = name === 'saveFailure'
       const interrupt = failure ? scenarios.reload : scenarios[name]
       const evidence = failure ? { rejected: 0 } : null
@@ -147,7 +153,7 @@ export async function audit({
         if (failure) {
           await page.unrouteAll({ behavior: 'wait' })
           if (!evidence.rejected) {
-            results.push({ name, status: 'unverified', evidence })
+            results.push({ ...trial, status: 'unverified', evidence })
             continue
           }
           if (savedSelector) evidence.savedVisible = await page.locator(savedSelector).isVisible()
@@ -171,11 +177,11 @@ export async function audit({
         if (fieldResults.some(result => result.status === 'unverified')) status = 'unverified'
         else if (fieldResults.every(result => result.status === 'lost')) status = 'lost'
         else if (fieldResults.some(result => result.status === 'lost')) status = 'partial'
-        const result = { name, status, fields: fieldResults }
+        const result = { ...trial, status, fields: fieldResults }
         if (failure) result.evidence = evidence
         results.push(result)
       } catch {
-        results.push({ name, status: populated ? 'unverified' : 'setup-error' })
+        results.push({ ...trial, status: populated ? 'unverified' : 'setup-error' })
       } finally {
         try {
           await context?.close()

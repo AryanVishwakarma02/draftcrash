@@ -27,11 +27,31 @@ export function saveFinding({ evidence, status, fields }) {
   return summary
 }
 
+function timingTable(results) {
+  const delays = [...new Set(results.map(row => row.settleMs))].sort((a, b) => a - b)
+  if (delays.length < 2 || !delays.every(Number.isFinite)) return ''
+  const names = [...new Set(results.map(row => row.name))]
+  const rows = names.map(name => {
+    const cells = delays.map(delay => {
+      const trial = results.find(row => row.name === name && row.settleMs === delay)
+      if (!trial) return '<td>Untested</td>'
+      return `<td><span class="badge ${escape(trial.status)}">${escape(labels[trial.status])}</span></td>`
+    })
+    return `<tr><th scope="row">${escape(name)}</th>${cells.join('')}</tr>`
+  })
+  return `<section aria-labelledby="timing"><h2 id="timing">Recovery by delay</h2>
+<p>Each column shows the configured wait after editing. Each cell represents one trial.</p>
+<div class="table"><table aria-labelledby="timing"><thead><tr><th scope="col">Interruption</th>
+${delays.map(ms => `<th scope="col">${ms} ms</th>`).join('')}</tr></thead>
+<tbody>${rows.join('')}</tbody></table></div></section>`
+}
+
 export function renderReport(report) {
+  const timing = timingTable(report.scenarios)
   const cards = Object.entries(report.totals).map(([status, count]) =>
     `<article><span>${escape(labels[status])}</span><strong>${escape(count)}</strong></article>`).join('')
   const rows = report.scenarios.map(result => `<tr data-status="${escape(result.status)}">
-    <th scope="row">${escape(result.name)}${result.evidence ? '<p class="finding">' + escape(saveFinding(result)) + '</p>' : ''}</th>
+    <th scope="row">${escape(result.name)}${result.settleMs === undefined ? '' : ' · ' + escape(result.settleMs) + ' ms'}${result.evidence ? '<p class="finding">' + escape(saveFinding(result)) + '</p>' : ''}</th>
     <td><span class="badge ${escape(result.status)}">${escape(labels[result.status])}</span></td>
     <td>${result.fields?.map(field => 'Field ' + escape(field.field) + ': ' + escape(labels[field.status])).join('<br>') ?? 'No field evidence'}</td>
   </tr>`).join('')
@@ -48,14 +68,15 @@ header{border-bottom:1px solid var(--border);padding-bottom:28px;margin-bottom:2
 .badge{display:inline-block;padding:4px 8px;border-radius:5px;background:#414b58;color:#fff;white-space:nowrap}.pass{color:#b4f5df;background:#164536}.lost{color:#ffd5d4;background:#622d32}.partial{color:#ffe5b0;background:#624a24}
 :focus-visible{outline:3px solid #76d8ba;outline-offset:3px}footer{margin-top:30px;font-size:.85rem}
 </style></head><body><main>
-<header><small>DraftCrash / Recovery audit</small><h1>${escape(report.fullyRecovered)} of ${escape(report.scenarioCount)} scenarios recovered</h1>
-${report.repo ? `<p>${escape(report.repo)} · ${escape(report.sha.slice(0, 10))} · ${escape(report.settleMs)} ms before interruption</p>` : ''}
+<header><small>DraftCrash / Recovery audit</small><h1>${escape(report.fullyRecovered)} of ${escape(report.scenarioCount)} ${timing ? "trials" : "scenarios"} recovered</h1>
+${report.repo ? `<p>${escape(report.repo)} · ${escape(report.sha.slice(0, 10))}${report.settleMs === undefined ? "" : " · " + escape(report.settleMs) + " ms before interruption"}</p>` : ''}
 <p>Each scenario used synthetic draft text. Partial and unverified outcomes require further investigation.</p></header>
 <section class="grid" aria-label="Scenario outcome counts">${cards}</section>
+${timing}
 <div class="toolbar"><h2>Scenario evidence</h2><label>Filter outcomes <select id="filter"><option value="all">All outcomes</option>${Object.entries(labels).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label></div>
 <div class="table"><table><thead><tr><th scope="col">Interruption</th><th scope="col">Outcome</th><th scope="col">Field recovery</th></tr></thead><tbody>${rows}</tbody></table></div>
 <footer><p>Recovery reflects the configured browser and observation window. Field numbers follow selector order. The report excludes entered values and target URLs.</p></footer>
 </main><script>document.getElementById('filter').addEventListener('change', event => {
-  document.querySelectorAll('tbody tr').forEach(row => row.hidden = event.target.value !== 'all' && row.dataset.status !== event.target.value)
+  document.querySelectorAll('tr[data-status]').forEach(row => row.hidden = event.target.value !== 'all' && row.dataset.status !== event.target.value)
 })</script></body></html>`
 }
