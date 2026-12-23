@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Browser-based draft resilience testing",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test \"test/*.test.js\"",
     "demo": "node demo/run.js",
     "test:upstream": "node demo/upstream.js",
     "audit": "node cli.js"

@@ -8,7 +8,15 @@ import { audit } from '../index.js'
 import { buildReport, renderReport } from '../report.js'
 
 const fixed = process.argv.includes('--fixed')
-const apps = [
+const large = process.argv.includes('--large')
+if (large && fixed) throw new Error('--fixed only applies to Notepad')
+const apps = large ? [
+  { repo: 'swagger-api/swagger-editor', version: '4.14.8', assets: swaggerAssets, selectors: ['.ace_editor'], delays: [0, 1200] },
+  { repo: 'TiddlyWiki/TiddlyWiki5', version: '5.4.1', assets: wikiAssets, frameSelector: 'iframe.tc-edit-texteditor-body',
+    selectors: ['textarea'], delays: [1200] },
+  { repo: 'jbt/markdown-editor', sha: '58aa8bfe18c5a30af2c6fb08221b00b841688dd9',
+    selectors: ['.CodeMirror'], delays: [1200], tabs: false },
+] : [
   { repo: 'LevelUpInc/notepad', sha: '4d7c122b7d9a37010d64e4fce7aeba4aaae693eb',
     selectors: ['#pad'], delays: [500, 700, 900, 1200] },
   { repo: 'tholman/zenpen', sha: 'b39f57bbf505890bc6371700a1c532c58d1a59c0',
@@ -17,7 +25,25 @@ const apps = [
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff': 'font/woff', '.ttf': 'font/ttf' }
 
-function serveSnapshot(repo, sha) {
+function wikiAssets(version) {
+  const folder = 'reports/apps/node_modules/tiddlywiki/'
+  if (JSON.parse(readFileSync(folder + 'package.json')).version !== version) throw new Error('Unexpected TiddlyWiki version')
+  execFileSync(process.execPath, [folder + 'tiddlywiki.js', 'demo/wiki', '--output', 'reports/apps/rendered',
+    '--render', '$:/core/save/all', 'index.html', 'text/plain'])
+  return new Map([['/index.html', { type: types['.html'], body: readFileSync('reports/apps/rendered/index.html') }]])
+}
+
+function swaggerAssets(version) {
+  const folder = 'reports/apps/node_modules/swagger-editor-dist/'
+  if (JSON.parse(readFileSync(folder + 'package.json')).version !== version) throw new Error('Unexpected Swagger Editor version')
+  const assets = new Map()
+  for (const file of ['index.html', 'swagger-editor.css', 'swagger-editor-bundle.js', 'swagger-editor-standalone-preset.js']) {
+    assets.set('/' + file, { type: types[extname(file)], body: readFileSync(folder + file) })
+  }
+  return assets
+}
+
+function snapshotAssets(repo, sha) {
   const folder = 'reports/upstream/' + repo.split('/')[1]
   const git = (...args) => execFileSync('git', ['-C', folder, ...args])
   if (git('remote', 'get-url', 'origin').toString().trim() !== 'https://github.com/' + repo + '.git') {
@@ -45,13 +71,17 @@ function serveSnapshot(repo, sha) {
       rmSync(copy, { recursive: true, force: true })
     }
   }
+  return assets
+}
+
+function serveSnapshot(assets, wiki) {
   return createServer((request, response) => {
     const path = request.url.split('?')[0]
     const asset = assets.get(path === '/' ? '/index.html' : path)
     if (!asset) return response.writeHead(404).end()
     response.writeHead(200, {
       'Content-Type': asset.type,
-      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'",
+      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'" + (wiki ? " 'unsafe-eval'" : "") + "; style-src 'self' 'unsafe-inline'; connect-src 'none'",
     })
     response.end(asset.body)
   })
@@ -64,19 +94,22 @@ async function writeReport(path, report) {
 
 await mkdir('reports/upstream', { recursive: true })
 const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
-for (const { repo, sha, selectors, delays } of apps) {
+for (const { repo, sha, version, assets, selectors, frameSelector, delays, tabs = true } of apps) {
   if (fixed && repo !== 'LevelUpInc/notepad') continue
-  const server = serveSnapshot(repo, sha)
+  const server = serveSnapshot(assets ? assets(version) : snapshotAssets(repo, sha), assets === wikiAssets)
   try {
     await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
     const url = 'http://127.0.0.1:' + server.address().port
-    const trials = await audit({ url, selectors, settleMs: delays, launchOptions })
+    const config = { url, selectors, frameSelector, launchOptions }
+    const trials = await audit({ ...config, settleMs: delays })
     const prefix = 'reports/' + repo.split('/')[1] + (fixed ? '-fixed' : '')
-    const target = { repo: fixed ? repo + ' (local patch)' : repo, sha }
-    const tabs = await audit({ url, selectors, checks: ['staleTab'], settleMs: 1200, launchOptions })
-    await writeReport(prefix + '-tabs', { ...buildReport(tabs), ...target, settleMs: 1200 })
-    console.log(target.repo, 'staleTab', tabs[0].status)
-    if (['unverified', 'setup-error'].includes(tabs[0].status)) process.exitCode = 1
+    const target = { repo: fixed ? repo + ' (local patch)' : repo, sha, version }
+    if (tabs) {
+      const results = await audit({ ...config, checks: ['staleTab'], settleMs: 1200 })
+      await writeReport(prefix + '-tabs', { ...buildReport(results), ...target, settleMs: 1200 })
+      console.log(target.repo, 'staleTab', results[0].status)
+      if (['unverified', 'setup-error'].includes(results[0].status)) process.exitCode = 1
+    }
     await writeReport(prefix + '-timing', { ...buildReport(trials), ...target })
     for (const settleMs of delays) {
       const results = trials.filter(row => row.settleMs === settleMs)

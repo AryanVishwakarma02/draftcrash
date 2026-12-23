@@ -161,3 +161,17 @@ test('a stale tab can replace a newer draft when it leaves the editor', async t 
   const [isolated] = await audit({ ...config, url: url + '/session-only' })
   assert.equal(isolated.status, 'unverified')
 })
+
+test('reads the editor document in a frame even when the keyboard buffer is empty', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  const config = { url: url + '/framed', frameSelector: 'iframe', selectors: ['.CodeMirror', '.ace_editor'],
+    checks: ['reload', 'offlineEdit'], settleMs: 0, restoreMs: 300, launchOptions }
+  await assert.rejects(audit({ ...config, frameSelector: ' ' }), /frameSelector/)
+  for (const result of await audit(config)) {
+    assert.deepEqual(result.fields.map(field => field.status), ['pass', 'lost'])
+  }
+  const [tabs] = await audit({ ...config, selectors: ['.CodeMirror'], checks: ['staleTab'] })
+  assert.equal(tabs.status, 'pass')
+})

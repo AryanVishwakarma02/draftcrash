@@ -1,0 +1,5 @@
+[
+  { "title": "$:/DefaultTiddlers", "text": "Draft" },
+  { "title": "Draft", "draft.of": "Test", "draft.title": "Test", "text": "Start writing" },
+  { "title": "$:/config/BrowserStorage/SaveFilter", "text": "[is[draft]]" }
+]

@@ -20,6 +20,29 @@ export async function startDemo() {
 <label for="draft">Write an answer</label><textarea id="draft"></textarea><label for="notes">Extra notes</label><textarea id="notes"></textarea><label for="password">Password</label><input id="password" type="password">
 <output id="state" aria-live="polite"></output>
 <script>
+  if (location.pathname === '/framed') {
+    const frame = document.createElement('iframe');
+    frame.src = '/code';
+    document.body.append(frame);
+  }
+  if (location.pathname === '/code') {
+    for (const name of ['CodeMirror', 'ace_editor']) {
+      const root = document.createElement('div');
+      root.className = name;
+      const input = document.createElement('textarea');
+      root.append(input);
+      document.body.append(root);
+      let value = localStorage.getItem(name) || '';
+      input.oninput = () => {
+        value = input.value;
+        input.value = '';
+        if (name === 'CodeMirror') localStorage.setItem(name, value);
+      };
+      const editor = { focus: () => input.focus(), getValue: () => value };
+      if (name === 'CodeMirror') root.CodeMirror = editor;
+      else root.env = { editor };
+    }
+  }
   if (location.pathname === '/keyboard') {
     const editor = document.createElement('article');
     editor.contentEditable = 'true';

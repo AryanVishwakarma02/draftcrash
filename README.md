@@ -4,6 +4,8 @@ Find out whether your web app preserves drafts when a user is interrupted.
 
 DraftCrash fills selected fields with synthetic text, interrupts the session, and compares the restored value with the original. It never clicks Submit. Use a local or authorized test environment with synthetic data. Supported fields include text and search inputs, text areas and explicit `contenteditable` regions. DraftCrash checks the visible text of editable regions. Formatting and embedded media are outside this check. Password inputs are rejected.
 
+For Ace or classic CodeMirror, select the editor root (`.ace_editor` or `.CodeMirror`). DraftCrash focuses the editor, replaces its contents with keyboard input and checks the full document through the editor API. Avoid selecting the hidden keyboard buffer. For fields inside one iframe, add `"frameSelector": "iframe.some-editor"` alongside `"selector": "textarea"`. This scopes all draft fields to that frame. The saved indicator stays on the main page.
+
 ## Quick start
 
 Requires Node.js 22+.
@@ -106,6 +108,30 @@ npm run test:upstream
 ```
 
 The runner serves pinned Git objects on loopback with external scripts and connections blocked. Open `reports/notepad-timing.html` and `reports/zenpen-timing.html` for the comparisons. The runner also writes individual reports for each delay and matching JSON files. Set `BROWSER_CHANNEL=msedge` to use installed Edge instead of bundled Chromium. The command measures recovery, so observed loss is a valid result. A setup error or unverified scenario causes a nonzero exit.
+
+### Larger applications
+
+The following runs used headless Edge on Windows with fresh profiles or contexts, local assets and external connections blocked. Each count covers reload, reopen, browser restart, offline editing and offline reload once each. The stale-tab check ran separately at 1,200 ms.
+
+| Application | Immediate recovery | Recovery after 1,200 ms | Stale tab |
+| --- | --- | --- | --- |
+| [Swagger Editor 4.14.8](https://www.npmjs.com/package/swagger-editor-dist/v/4.14.8) | 0/5 | 5/5 | Pass |
+| [TiddlyWiki 5.4.1](https://www.npmjs.com/package/tiddlywiki/v/5.4.1) with browser storage | — | 5/5 | Pass |
+| [Markdown Editor 58aa8bf](https://github.com/jbt/markdown-editor/tree/58aa8bfe18c5a30af2c6fb08221b00b841688dd9) | — | 0/5 | — |
+
+- Swagger Editor showed the new text in Ace before it reached local storage. A separate check with a small OpenAPI document found the new text absent at the 600 ms sample and present at 800 ms. It survived reload then. Timing varies by machine.
+- The [test wiki](demo/wiki) opens an existing draft and uses TiddlyWiki’s browser-storage plugin with a draft-only save filter. The test targets the visible iframe. This result applies to that configuration.
+- Markdown Editor [saves explicitly with Ctrl+S](https://github.com/jbt/markdown-editor/blob/58aa8bfe18c5a30af2c6fb08221b00b841688dd9/index.js#L239-L283). A separate Ctrl+S check recovered the document on reload. The table measures unsaved edits. The stale-tab check requires a shared saved draft, so it was skipped here.
+
+Install the two pinned distributions outside the project dependencies and clone Markdown Editor once. Run from the repository root after the quick start.
+
+```sh
+npm install --prefix reports/apps --ignore-scripts swagger-editor-dist@4.14.8 tiddlywiki@5.4.1
+git clone https://github.com/jbt/markdown-editor.git reports/upstream/markdown-editor
+npm run test:upstream -- --large
+```
+
+Open `reports/swagger-editor-timing.html`, `reports/TiddlyWiki5-timing.html` and `reports/markdown-editor-timing.html`. The separate manual-save and OpenAPI storage checks are outside the automated suite.
 
 ### Retest the Notepad fix
 

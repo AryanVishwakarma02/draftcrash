@@ -10,14 +10,25 @@ function requireSuccessfulNavigation(response) {
 }
 
 async function readField(locator, field, options) {
+  if (field.codeEditor) {
+    return locator.evaluate(element => (element.CodeMirror ?? element.env?.editor)?.getValue() ?? null, undefined, options)
+  }
   if (field.editableRegion) return (await locator.innerText(options)).replaceAll('\u00a0', ' ')
   return locator.inputValue(options)
 }
 
 async function writeDraft(page, fields) {
   for (const field of fields) {
-    const locator = page.locator(field.selector)
-    if (field.editableRegion) {
+    const locator = field.locate(page)
+    if (field.codeEditor) {
+      await locator.evaluate(element => {
+        const editor = element.CodeMirror ?? element.env.editor
+        editor.focus()
+        if (!element.contains(document.activeElement)) throw new Error('Editor did not receive focus')
+      })
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.insertText(field.token)
+    } else if (field.editableRegion) {
       // Editors such as ZenPen persist on keyup.
       await locator.fill('')
       await locator.pressSequentially(field.token)
@@ -26,14 +37,16 @@ async function writeDraft(page, fields) {
     }
   }
   for (const field of fields) {
-    if (await readField(page.locator(field.selector), field) !== field.token) {
+    if (await readField(field.locate(page), field) !== field.token) {
       throw new Error('Synthetic input did not match the expected value')
     }
   }
 }
 
 async function expectDraft(locator, field, timeout) {
-  if (field.editableRegion) {
+  if (field.codeEditor) {
+    await expect.poll(() => readField(locator, field, { timeout }), { timeout }).toBe(field.token)
+  } else if (field.editableRegion) {
     await expect(locator).toHaveText(field.token, { useInnerText: true, timeout })
   } else {
     await expect(locator).toHaveValue(field.token, { timeout })
@@ -44,7 +57,7 @@ async function staleTab(page, context, url, fields, settleMs, restoreMs) {
   const newer = await context.newPage()
   requireSuccessfulNavigation(await newer.goto(url))
   // Verify the tabs share the same draft before testing overwrite behavior.
-  await Promise.all(fields.map(field => expectDraft(newer.locator(field.selector), field, restoreMs)))
+  await Promise.all(fields.map(field => expectDraft(field.locate(newer), field, restoreMs)))
   for (const field of fields) {
     field.previous = field.token
     field.token = 'DraftCrash newer edit ' + randomUUID()
@@ -114,10 +127,13 @@ async function interceptSaves(page, path, evidence) {
 }
 
 export async function audit({
-  url, selector, selectors = [selector], settleMs: timing = 500, restoreMs = 1500,
+  url, selector, selectors = [selector], frameSelector, settleMs: timing = 500, restoreMs = 1500,
   savePath, savedSelector, checks = Object.keys(scenarios), launchOptions = {},
 }) {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) throw new Error('An HTTP(S) URL is required')
+  if (frameSelector !== undefined && (typeof frameSelector !== 'string' || !frameSelector.trim())) {
+    throw new Error('frameSelector must identify an iframe')
+  }
   if (!Array.isArray(selectors) || !selectors.length || selectors.length > 20 ||
       new Set(selectors).size !== selectors.length ||
       selectors.some(value => typeof value !== 'string' || !value.trim())) {
@@ -157,20 +173,26 @@ export async function audit({
         context = await chromium.launchPersistentContext(profile, launchOptions)
         return context
       }
-      const fields = selectors.map(selector => ({ selector, token: 'DraftCrash test ' + randomUUID() }))
+      const fields = selectors.map(selector => ({
+        locate: page => (frameSelector ? page.frameLocator(frameSelector) : page).locator(selector),
+        token: 'DraftCrash test ' + randomUUID(),
+      }))
       let populated = false
       try {
         context = profile ? await openProfile() : await browser.newContext()
         let page = context.pages()[0] ?? await context.newPage()
         requireSuccessfulNavigation(await page.goto(url))
         for (const field of fields) {
-          const locator = page.locator(field.selector)
+          const locator = field.locate(page)
           const kind = await locator.evaluate(element => {
             if (element instanceof HTMLInputElement) return ['text', 'search'].includes(element.type) ? 'input' : null
             if (element instanceof HTMLTextAreaElement) return 'input'
+            if (element.matches('.ace_editor') && element.env?.editor) return 'code'
+            if (element.matches('.CodeMirror') && element.CodeMirror) return 'code'
             if (element.isContentEditable && element.hasAttribute('contenteditable')) return 'editor'
           })
           if (!kind) throw new Error('Unsupported draft field')
+          field.codeEditor = kind === 'code'
           field.editableRegion = kind === 'editor'
         }
         if (failure) await interceptSaves(page, savePath, evidence)
@@ -191,7 +213,7 @@ export async function audit({
           page = (await interrupt(page, context, url, fields, settleMs, openProfile)) ?? page
         }
         const fieldResults = await Promise.all(fields.map(async (field, index) => {
-          const locator = page.locator(field.selector)
+          const locator = field.locate(page)
           try {
             await expectDraft(locator, field, restoreMs)
             return { field: index + 1, status: 'pass' }

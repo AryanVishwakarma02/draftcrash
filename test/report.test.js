@@ -28,3 +28,8 @@ test('reports false saved indicators only with observed loss', () => {
   assert.doesNotMatch(render('pass', evidence), /draft text was lost/)
   assert.match(render('unverified', { rejected: 0 }), /No matching save request/)
 })
+
+test('renders package versions without a git revision', () => {
+  const html = renderReport({ ...buildReport([]), repo: 'example', version: '5.4.1<test>' })
+  assert.match(html, /5\.4\.1&lt;test&gt;/)
+})

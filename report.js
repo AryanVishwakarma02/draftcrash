@@ -70,7 +70,7 @@ header{border-bottom:1px solid var(--border);padding-bottom:28px;margin-bottom:2
 :focus-visible{outline:3px solid #76d8ba;outline-offset:3px}footer{margin-top:30px;font-size:.85rem}
 </style></head><body><main>
 <header><small>DraftCrash / Recovery audit</small><h1>${escape(report.fullyRecovered)} of ${escape(report.scenarioCount)} ${timing ? "trials" : "scenarios"} recovered</h1>
-${report.repo ? `<p>${escape(report.repo)} · ${escape(report.sha.slice(0, 10))}${report.settleMs === undefined ? "" : " · " + escape(report.settleMs) + " ms before interruption"}</p>` : ''}
+${report.repo ? `<p>${escape(report.repo)} · ${escape(report.version ?? report.sha?.slice(0, 10) ?? 'unknown revision')}${report.settleMs === undefined ? "" : " · " + escape(report.settleMs) + " ms before interruption"}</p>` : ''}
 <p>Each scenario used synthetic draft text. Partial and unverified outcomes require further investigation.</p></header>
 <section class="grid" aria-label="Scenario outcome counts">${cards}</section>
 ${timing}
