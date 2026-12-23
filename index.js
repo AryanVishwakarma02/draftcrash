@@ -26,7 +26,12 @@ async function writeDraft(page, fields) {
     const locator = field.locate(page)
     if (field.monaco) {
       const input = locator.locator('textarea.inputarea, .native-edit-context')
-      await input.press('ControlOrMeta+a')
+      // WebKit can leave the existing Monaco text unselected with Control+A.
+      if (process.platform === 'darwin') await input.press('Meta+a')
+      else {
+        await input.press('Control+Home')
+        await input.press('Control+Shift+End')
+      }
       await page.keyboard.insertText(field.token)
     } else if (field.codeEditor) {
       await locator.evaluate(element => {
@@ -63,9 +68,10 @@ async function expectDraft(locator, field, timeout) {
   }
 }
 
-async function staleTab(page, context, url, fields, settleMs, restoreMs) {
+async function staleTab(page, context, url, fields, settleMs, restoreMs, showEditor) {
   const newer = await context.newPage()
   requireSuccessfulNavigation(await newer.goto(url))
+  await showEditor?.(newer)
   // Verify the tabs share the same draft before testing overwrite behavior.
   await Promise.all(fields.map(field => expectDraft(field.locate(newer), field, restoreMs)))
   for (const field of fields) {
@@ -145,7 +151,7 @@ function fieldStatus(fields) {
 
 export async function audit({
   url, selector, selectors = [selector], frameSelector, settleMs: timing = 500, restoreMs = 1500,
-  openDraft, browser: engine = process.env.DRAFTCRASH_BROWSER ?? 'chromium',
+  openDraft, showEditor, browser: engine = process.env.DRAFTCRASH_BROWSER ?? 'chromium',
   savePath, savedSelector, checks = engine === 'safari' ? ['reload'] : Object.keys(scenarios), launchOptions = {},
 }) {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) throw new Error('An HTTP(S) URL is required')
@@ -176,22 +182,22 @@ export async function audit({
       throw new Error('savedSelector must identify the visible saved state')
     }
   }
+  if (showEditor !== undefined && typeof showEditor !== 'function') throw new Error('showEditor must be a function')
   if (openDraft !== undefined && typeof openDraft !== 'function') throw new Error('openDraft must be a function')
   const runs = delays.flatMap(settleMs => checks.map(name => ({ name, settleMs })))
   if (engine === 'safari') {
-    if (openDraft || checks.some(name => !['reload', 'reopen'].includes(name)) || Object.keys(launchOptions).length) {
-      throw new Error('Native Safari supports reload and reopen without openDraft or launchOptions')
+    if (openDraft || showEditor || checks.some(name => !['reload', 'reopen'].includes(name)) || Object.keys(launchOptions).length) {
+      throw new Error('Native Safari supports reload and reopen without callbacks or launchOptions')
     }
     if (process.platform !== 'darwin') throw new Error('Native Safari requires macOS. Use webkit for engine testing.')
-    const { safariTrial } = await import('./safari.js')
-    const results = []
-    for (const { name, settleMs } of runs) {
-      const result = await safariTrial({ url, selectors, frameSelector, name, settleMs, restoreMs })
+    const { safariTrials } = await import('./safari.js')
+    const results = await safariTrials({ url, selectors, frameSelector, restoreMs }, runs)
+    return results.map((result, i) => {
+      const { name, settleMs } = runs[i]
       if (result.fields) result.status = fieldStatus(result.fields)
       if (Array.isArray(timing)) result.settleMs = settleMs
-      results.push({ name, ...result })
-    }
-    return results
+      return { name, ...result }
+    })
   }
   const engines = { chromium, firefox, webkit }
   if (typeof engine !== 'string' || !Object.hasOwn(engines, engine)) throw new Error('Unsupported browser')
@@ -219,6 +225,7 @@ export async function audit({
         context = profile ? await openProfile() : await browser.newContext()
         let page = context.pages()[0] ?? await context.newPage()
         requireSuccessfulNavigation(openDraft ? await openDraft(page, url) : await page.goto(url))
+        await showEditor?.(page)
         for (const field of fields) {
           const locator = field.locate(page)
           const kind = await locator.evaluate(element => {
@@ -247,10 +254,11 @@ export async function audit({
           if (savedSelector) evidence.savedVisible = await page.locator(savedSelector).isVisible()
         }
         if (name === 'staleTab') {
-          page = await staleTab(page, context, url, fields, settleMs, restoreMs)
+          page = await staleTab(page, context, url, fields, settleMs, restoreMs, showEditor)
         } else {
           page = (await interrupt(page, context, url, fields, settleMs, openProfile)) ?? page
         }
+        await showEditor?.(page)
         const fieldResults = await Promise.all(fields.map(async (field, index) => {
           const locator = field.locate(page)
           try {

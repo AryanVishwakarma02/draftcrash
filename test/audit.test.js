@@ -204,3 +204,31 @@ test('opens an untitled Monaco draft once and checks its rendered text after rel
   assert.equal(opened, 1)
   assert.equal(result.status, 'pass')
 })
+
+test('reopens a 20-field editor and checks each saved value independently', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  const selectors = Array.from({ length: 20 }, (_, i) => '#field' + i)
+  const results = await audit({
+    url, selectors, launchOptions, settleMs: 0, restoreMs: 500, checks: ['reload', 'reopen'],
+    async showEditor(page) {
+      await page.evaluate(selectors => {
+        for (const [i, selector] of selectors.entries()) {
+          const field = document.createElement('textarea')
+          field.id = selector.slice(1)
+          field.autocomplete = 'off'
+          field.value = localStorage.getItem(selector) ?? ''
+          if (i % 2 === 0) field.oninput = () => localStorage.setItem(selector, field.value)
+          document.body.append(field)
+        }
+      }, selectors)
+    },
+  })
+  for (const row of results) {
+    assert.equal(row.status, 'partial')
+    assert.deepEqual(row.fields.map(field => field.status), selectors.map((_, i) => i % 2 ? 'lost' : 'pass'))
+  }
+  await assert.rejects(audit({ url, selectors: [...selectors, '#extra'] }), /twenty/)
+  await assert.rejects(audit({ url, selectors, showEditor: 'click' }), /showEditor/)
+})

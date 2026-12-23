@@ -3,18 +3,27 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { Builder, By, until } from 'selenium-webdriver'
 import safari from 'selenium-webdriver/safari.js'
 
-export async function safariTrial(options) {
+export async function safariTrials(options, runs) {
   const service = new safari.ServiceBuilder('/usr/bin/safaridriver')
   if (process.env.DRAFTCRASH_SAFARI === '1') service.setStdio('inherit')
   const server = service.build()
   try {
-    const address = await server.start()
-    const driver = await new Builder().disableEnvironmentOverrides().usingServer(address).forBrowser('safari').build()
-    try {
-      return await webdriverTrial(driver, options)
-    } finally {
-      await driver.quit()
+    const address = await server.start().catch(async error => {
+      // A previous SafariDriver can still be shutting down. Never replay a started trial.
+      if (!error.message.includes('Server terminated early')) throw error
+      await delay(2000)
+      return server.start()
+    })
+    const results = []
+    for (const run of runs) {
+      const driver = await new Builder().disableEnvironmentOverrides().usingServer(address).forBrowser('safari').build()
+      try {
+        results.push(await webdriverTrial(driver, { ...options, ...run }))
+      } finally {
+        await driver.quit()
+      }
     }
+    return results
   } finally {
     await server.kill()
   }
