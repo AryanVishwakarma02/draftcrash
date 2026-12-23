@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { Builder, By, until } from 'selenium-webdriver'
 
 export async function safariReload(url, selector, settleMs, restoreMs) {
-  const driver = await new Builder().forBrowser('safari').build()
+  const driver = await new Builder().disableEnvironmentOverrides().forBrowser('safari').build()
   const token = 'DraftCrash test ' + randomUUID()
   const value = element => driver.executeScript('return arguments[0].value', element)
   let populated = false

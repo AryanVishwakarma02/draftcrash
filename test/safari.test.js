@@ -12,6 +12,8 @@ test('invalid engines and unsupported Safari scenarios fail before launch', asyn
 
 if (process.env.DRAFTCRASH_SAFARI === '1') {
   test('native Safari reload distinguishes saved, lost and unsupported fields', async t => {
+    // A developer's Selenium defaults must never redirect a native Safari audit.
+    process.env.SELENIUM_BROWSER = 'unsupported'
     const { server, url } = await startDemo()
     t.after(() => server.close())
     for (const [path, selector, expected] of [
