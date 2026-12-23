@@ -24,6 +24,7 @@ if (process.env.DRAFTCRASH_SAFARI === '1') {
       ['/broken', ['#draft'], 'lost'],
       ['/healthy', ['#draft', '#password'], 'setup-error'],
     ]) {
+      t.diagnostic('Running ' + path)
       const results = await audit({ ...config, url: url + path, selectors, frameSelector, checks: ['reload', 'reopen'] })
       assert.deepEqual(results.map(row => row.status), [expected, expected], path)
       if (expected === 'partial') {

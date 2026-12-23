@@ -1,13 +1,22 @@
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Builder, By, until } from 'selenium-webdriver'
+import safari from 'selenium-webdriver/safari.js'
 
 export async function safariTrial(options) {
-  const driver = await new Builder().disableEnvironmentOverrides().forBrowser('safari').build()
+  const service = new safari.ServiceBuilder('/usr/bin/safaridriver')
+  if (process.env.DRAFTCRASH_SAFARI === '1') service.setStdio('inherit')
+  const server = service.build()
   try {
-    return await webdriverTrial(driver, options)
+    const address = await server.start()
+    const driver = await new Builder().disableEnvironmentOverrides().usingServer(address).forBrowser('safari').build()
+    try {
+      return await webdriverTrial(driver, options)
+    } finally {
+      await driver.quit()
+    }
   } finally {
-    await driver.quit()
+    await server.kill()
   }
 }
 
