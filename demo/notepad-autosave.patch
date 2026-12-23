@@ -1,0 +1,36 @@
+diff --git a/script.js b/script.js
+index 1506045..16d0f01 100644
+--- a/script.js
++++ b/script.js
+@@ -14,3 +14,5 @@ pad.placeholder = "Start your typing here...";
+ let isDirty = false;
+-let autosaveTimer = null;
++const draftWarning = document.createElement("div");
++draftWarning.setAttribute("role", "alert");
++pad.before(draftWarning);
+
+@@ -43,2 +45,3 @@ function saveTextAsFile(fileName) {
+   localStorage.removeItem(STORAGE_KEY);
++  draftWarning.textContent = "";
+ }
+@@ -53,13 +56,11 @@ saveBtn.addEventListener("click", handleSave);
+
+-// Autosave to localStorage (debounced)
++// Persist before an interruption can cancel a pending timer.
+ pad.addEventListener("input", () => {
+   isDirty = true;
+-  if (autosaveTimer) clearTimeout(autosaveTimer);
+-  autosaveTimer = setTimeout(() => {
+-    try {
+-      localStorage.setItem(STORAGE_KEY, pad.value);
+-    } catch (e) {
+-      // ignore quota errors
+-    }
+-  }, 800);
++  try {
++    localStorage.setItem(STORAGE_KEY, pad.value);
++    draftWarning.textContent = "";
++  } catch {
++    draftWarning.textContent = "Draft storage failed. Save a copy before leaving.";
++  }
+ });

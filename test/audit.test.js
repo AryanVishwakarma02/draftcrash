@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { audit } from '../index.js'
+import { buildReport, renderReport } from '../report.js'
 import { startDemo } from '../demo/server.js'
 
 test('draft audit detects loss and verified recovery', async () => {
@@ -141,4 +142,22 @@ test('autosave failure distinguishes misleading confirmation, local backup and m
   for (const savePath of [undefined, '//example.org/save', '/draft?key=secret', 'draft']) {
     await assert.rejects(audit({ ...config, url, savePath }), /exact savePath/)
   }
+})
+
+test('a stale tab can replace a newer draft when it leaves the editor', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const config = {
+    selector: '#draft', checks: ['staleTab'], settleMs: 50, restoreMs: 300,
+    launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
+  }
+  const [healthy] = await audit({ ...config, url: url + '/healthy' })
+  assert.equal(healthy.status, 'pass')
+  const [stale] = await audit({ ...config, url: url + '/stale-tab' })
+  assert.equal(stale.status, 'lost')
+  assert.deepEqual(stale.fields, [{ field: 1, status: 'lost', previousVersion: true }])
+  assert.doesNotMatch(JSON.stringify(stale), /DraftCrash/)
+  assert.match(renderReport(buildReport([stale])), /older version restored/)
+  const [isolated] = await audit({ ...config, url: url + '/session-only' })
+  assert.equal(isolated.status, 'unverified')
 })

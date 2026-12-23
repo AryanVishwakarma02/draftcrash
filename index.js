@@ -32,6 +32,33 @@ async function writeDraft(page, fields) {
   }
 }
 
+async function expectDraft(locator, field, timeout) {
+  if (field.editableRegion) {
+    await expect(locator).toHaveText(field.token, { useInnerText: true, timeout })
+  } else {
+    await expect(locator).toHaveValue(field.token, { timeout })
+  }
+}
+
+async function staleTab(page, context, url, fields, settleMs, restoreMs) {
+  const newer = await context.newPage()
+  requireSuccessfulNavigation(await newer.goto(url))
+  // Verify the tabs share the same draft before testing overwrite behavior.
+  await Promise.all(fields.map(field => expectDraft(newer.locator(field.selector), field, restoreMs)))
+  for (const field of fields) {
+    field.previous = field.token
+    field.token = 'DraftCrash newer edit ' + randomUUID()
+  }
+  await writeDraft(newer, fields)
+  await newer.waitForTimeout(settleMs)
+  await page.goto('about:blank')
+  await page.close()
+  // Reloading the newer tab could save its text again and mask an overwrite.
+  const reader = await context.newPage()
+  requireSuccessfulNavigation(await reader.goto(url))
+  return reader
+}
+
 export const scenarios = {
   reload: async (page) => { requireSuccessfulNavigation(await page.reload()) },
   reopen: async (page, context, url) => {
@@ -103,7 +130,7 @@ export async function audit({
   }
   if (!Number.isFinite(restoreMs) || restoreMs < 1 || restoreMs > 30000) throw new Error('Invalid restoreMs')
   if (!Array.isArray(checks) || !checks.length || new Set(checks).size !== checks.length ||
-      checks.some(name => typeof name !== 'string' || (name !== 'saveFailure' && !Object.hasOwn(scenarios, name)))) {
+      checks.some(name => typeof name !== 'string' || (name !== 'saveFailure' && name !== 'staleTab' && !Object.hasOwn(scenarios, name)))) {
     throw new Error('checks must contain unique supported scenario names')
   }
   if (checks.includes('saveFailure')) {
@@ -158,18 +185,21 @@ export async function audit({
           }
           if (savedSelector) evidence.savedVisible = await page.locator(savedSelector).isVisible()
         }
-        page = (await interrupt(page, context, url, fields, settleMs, openProfile)) ?? page
+        if (name === 'staleTab') {
+          page = await staleTab(page, context, url, fields, settleMs, restoreMs)
+        } else {
+          page = (await interrupt(page, context, url, fields, settleMs, openProfile)) ?? page
+        }
         const fieldResults = await Promise.all(fields.map(async (field, index) => {
           const locator = page.locator(field.selector)
           try {
-            if (field.editableRegion) {
-              await expect(locator).toHaveText(field.token, { useInnerText: true, timeout: restoreMs })
-            } else {
-              await expect(locator).toHaveValue(field.token, { timeout: restoreMs })
-            }
+            await expectDraft(locator, field, restoreMs)
             return { field: index + 1, status: 'pass' }
           } catch {
             const restored = await readField(locator, field, { timeout: 500 }).catch(() => null)
+            if (field.previous && restored === field.previous) {
+              return { field: index + 1, status: 'lost', previousVersion: true }
+            }
             return { field: index + 1, status: restored === null ? 'unverified' : restored === field.token ? 'pass' : 'lost' }
           }
         }))

@@ -53,7 +53,8 @@ export function renderReport(report) {
   const rows = report.scenarios.map(result => `<tr data-status="${escape(result.status)}">
     <th scope="row">${escape(result.name)}${result.settleMs === undefined ? '' : ' · ' + escape(result.settleMs) + ' ms'}${result.evidence ? '<p class="finding">' + escape(saveFinding(result)) + '</p>' : ''}</th>
     <td><span class="badge ${escape(result.status)}">${escape(labels[result.status])}</span></td>
-    <td>${result.fields?.map(field => 'Field ' + escape(field.field) + ': ' + escape(labels[field.status])).join('<br>') ?? 'No field evidence'}</td>
+    <td>${result.fields?.map(field => 'Field ' + escape(field.field) + ': ' + escape(labels[field.status]) +
+      (field.previousVersion ? ' (older version restored)' : '')).join('<br>') ?? 'No field evidence'}</td>
   </tr>`).join('')
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DraftCrash recovery report</title>

@@ -12,6 +12,9 @@ try {
   console.table(results.map(({ name, settleMs, status }) =>
     settleMs === undefined ? { name, status } : { name, settleMs, status }))
   for (const result of results) {
+    if (result.fields?.some(field => field.previousVersion)) {
+      console.log('An older draft returned after the first tab left the editor.')
+    }
     if (result.evidence) {
       const prefix = result.settleMs === undefined ? '' : result.settleMs + ' ms · '
       console.log(prefix + saveFinding(result))

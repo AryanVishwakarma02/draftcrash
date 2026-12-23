@@ -12,6 +12,7 @@ try {
     ['broken', ['#draft', '#notes']],
     ['partial', ['#draft', '#notes']],
     ['online-only', ['#draft']],
+    ['stale-tab', ['#draft'], { checks: ['reload', 'staleTab'] }],
     ['false-saved', ['#draft'], {
       checks: ['reload', 'saveFailure'], savePath: '/api/draft', savedSelector: '#state:text-is("Saved")',
     }],

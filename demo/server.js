@@ -6,7 +6,7 @@ export async function startDemo() {
       response.writeHead(204).end()
       return
     }
-    const recover = ['/healthy', '/partial'].includes(request.url)
+    const recover = ['/healthy', '/partial', '/stale-tab'].includes(request.url)
     if (request.url === '/unavailable' && request.headers.cookie?.includes('visited=1')) {
       response.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8' })
       response.end('<label for="draft">Draft</label><textarea id="draft"></textarea>')
@@ -41,6 +41,9 @@ export async function startDemo() {
   if (location.pathname === '/session-only') {
     draft.value = sessionStorage.getItem('draft') || '';
     draft.addEventListener('input', () => sessionStorage.setItem('draft', draft.value));
+  }
+  if (location.pathname === '/stale-tab') {
+    window.addEventListener('pagehide', () => localStorage.setItem('draft', draft.value));
   }
   const notes = document.querySelector('#notes');
   ${request.url === '/online-only' ? "draft.value = localStorage.getItem('draft') || ''; draft.addEventListener('input', () => { if (navigator.onLine) localStorage.setItem('draft', draft.value); });" : ''}
