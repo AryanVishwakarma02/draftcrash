@@ -5,7 +5,7 @@ import { buildReport, renderReport, saveFinding } from './report.js'
 try {
   const config = JSON.parse(await readFile(process.argv[2] ?? 'draftcrash.json', 'utf8'))
   const results = await audit(config)
-  const report = buildReport(results)
+  const report = buildReport(results, config.browser)
   await mkdir('reports', { recursive: true })
   await writeFile('reports/draftcrash.json', JSON.stringify(report, null, 2) + '\n')
   await writeFile('reports/draftcrash.html', renderReport(report))

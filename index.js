@@ -1,4 +1,4 @@
-import { chromium } from 'playwright'
+import { chromium, firefox, webkit } from 'playwright'
 import { expect } from 'playwright/test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -128,7 +128,8 @@ async function interceptSaves(page, path, evidence) {
 
 export async function audit({
   url, selector, selectors = [selector], frameSelector, settleMs: timing = 500, restoreMs = 1500,
-  savePath, savedSelector, checks = Object.keys(scenarios), launchOptions = {},
+  browser: engine = process.env.DRAFTCRASH_BROWSER ?? 'chromium',
+  savePath, savedSelector, checks = engine === 'safari' ? ['reload'] : Object.keys(scenarios), launchOptions = {},
 }) {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) throw new Error('An HTTP(S) URL is required')
   if (frameSelector !== undefined && (typeof frameSelector !== 'string' || !frameSelector.trim())) {
@@ -158,7 +159,26 @@ export async function audit({
       throw new Error('savedSelector must identify the visible saved state')
     }
   }
-  const browser = checks.some(name => name !== 'restart') ? await chromium.launch(launchOptions) : null
+  if (engine === 'safari') {
+    if (selectors.length !== 1 || frameSelector || checks.length !== 1 || checks[0] !== 'reload' || Object.keys(launchOptions).length) {
+      throw new Error('Native Safari supports reload with one main-page text field and no launchOptions')
+    }
+    if (process.platform !== 'darwin') throw new Error('Native Safari requires macOS. Use webkit for engine testing.')
+    const { safariReload } = await import('./safari.js')
+    const results = []
+    for (const settleMs of delays) {
+      const status = await safariReload(url, selectors[0], settleMs, restoreMs)
+      const result = { name: 'reload', status }
+      if (Array.isArray(timing)) result.settleMs = settleMs
+      if (status === 'pass' || status === 'lost') result.fields = [{ field: 1, status }]
+      results.push(result)
+    }
+    return results
+  }
+  const engines = { chromium, firefox, webkit }
+  if (typeof engine !== 'string' || !Object.hasOwn(engines, engine)) throw new Error('Unsupported browser')
+  if (engine !== 'chromium' && launchOptions.channel) throw new Error('Browser channels require Chromium')
+  const browser = checks.some(name => name !== 'restart') ? await engines[engine].launch(launchOptions) : null
   try {
     const results = []
     const runs = delays.flatMap(settleMs => checks.map(name => ({ name, settleMs })))
@@ -170,7 +190,7 @@ export async function audit({
       const profile = name === 'restart' ? await mkdtemp(join(tmpdir(), 'draftcrash-profile-')) : null
       let context
       async function openProfile() {
-        context = await chromium.launchPersistentContext(profile, launchOptions)
+        context = await engines[engine].launchPersistentContext(profile, launchOptions)
         return context
       }
       const fields = selectors.map(selector => ({

@@ -2,6 +2,12 @@ name: Test
 on: [push, pull_request]
 jobs:
   browser-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      DRAFTCRASH_BROWSER: ${{ matrix.browser }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -10,5 +16,18 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm test
+  safari:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm install --no-save selenium-webdriver@4.35.0
+      - run: sudo safaridriver --enable
+      - run: node --test test/safari.test.js
+        env:
+          DRAFTCRASH_SAFARI: "1"

@@ -1,8 +1,9 @@
-export function buildReport(results) {
+export function buildReport(results, browser = process.env.DRAFTCRASH_BROWSER ?? 'chromium') {
   const totals = { pass: 0, lost: 0, partial: 0, unverified: 0, 'setup-error': 0 }
   for (const result of results) totals[result.status]++
   return {
     schemaVersion: 1,
+    browser,
     scenarioCount: results.length,
     fullyRecovered: totals.pass,
     totals,
@@ -69,7 +70,7 @@ header{border-bottom:1px solid var(--border);padding-bottom:28px;margin-bottom:2
 .badge{display:inline-block;padding:4px 8px;border-radius:5px;background:#414b58;color:#fff;white-space:nowrap}.pass{color:#b4f5df;background:#164536}.lost{color:#ffd5d4;background:#622d32}.partial{color:#ffe5b0;background:#624a24}
 :focus-visible{outline:3px solid #76d8ba;outline-offset:3px}footer{margin-top:30px;font-size:.85rem}
 </style></head><body><main>
-<header><small>DraftCrash / Recovery audit</small><h1>${escape(report.fullyRecovered)} of ${escape(report.scenarioCount)} ${timing ? "trials" : "scenarios"} recovered</h1>
+<header><small>DraftCrash / Recovery audit · ${escape(report.browser)}</small><h1>${escape(report.fullyRecovered)} of ${escape(report.scenarioCount)} ${timing ? "trials" : "scenarios"} recovered</h1>
 ${report.repo ? `<p>${escape(report.repo)} · ${escape(report.version ?? report.sha?.slice(0, 10) ?? 'unknown revision')}${report.settleMs === undefined ? "" : " · " + escape(report.settleMs) + " ms before interruption"}</p>` : ''}
 <p>Each scenario used synthetic draft text. Partial and unverified outcomes require further investigation.</p></header>
 <section class="grid" aria-label="Scenario outcome counts">${cards}</section>

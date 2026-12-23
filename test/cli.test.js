@@ -23,6 +23,7 @@ test('CLI writes real browser reports and returns appropriate exit codes', async
       const exit = await run(process.execPath, [cli], { cwd: folder }).then(() => 0, error => error.code)
       assert.equal(exit, expectedExit)
       const report = JSON.parse(await readFile(join(folder, 'reports/draftcrash.json'), 'utf8'))
+      assert.equal(report.browser, process.env.DRAFTCRASH_BROWSER ?? 'chromium')
       assert.equal(report.scenarios[0].status, status)
       const html = await readFile(join(folder, 'reports/draftcrash.html'), 'utf8')
       assert.match(html, /Scenario evidence/)

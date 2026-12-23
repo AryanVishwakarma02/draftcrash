@@ -102,7 +102,7 @@ for (const { repo, sha, version, assets, selectors, frameSelector, delays, tabs 
     const url = 'http://127.0.0.1:' + server.address().port
     const config = { url, selectors, frameSelector, launchOptions }
     const trials = await audit({ ...config, settleMs: delays })
-    const prefix = 'reports/' + repo.split('/')[1] + (fixed ? '-fixed' : '')
+    const prefix = 'reports/' + (process.env.DRAFTCRASH_BROWSER ? process.env.DRAFTCRASH_BROWSER + '-' : '') + repo.split('/')[1] + (fixed ? '-fixed' : '')
     const target = { repo: fixed ? repo + ' (local patch)' : repo, sha, version }
     if (tabs) {
       const results = await audit({ ...config, checks: ['staleTab'], settleMs: 1200 })
