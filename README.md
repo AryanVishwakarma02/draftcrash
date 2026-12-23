@@ -43,7 +43,7 @@ Firefox can restore form values itself on reload. The demo disables this on its 
 
 [Playwright WebKit](https://playwright.dev/docs/browsers#webkit) and Apple Safari are separate targets. For Safari, install the optional client with `npm install --no-save selenium-webdriver@4.35.0`, [enable SafariDriver](https://www.selenium.dev/documentation/webdriver/browsers/safari/) with `safaridriver --enable` and set `"browser": "safari"` before running `npm run audit`.
 
-Native Safari supports reload and timing sweeps with one main-page CSS selector matching a textarea or text/search input. Other scenarios, frames, rich editors and Playwright launch options are outside this mode. HTTP error detection depends on Safari exposing the navigation response status.
+Native Safari defaults to reload. Set `"checks": ["reload", "reopen"]` for both reload and fresh-tab recovery. Timing sweeps, multiple fields, partial recovery and a single iframe are supported. Use ordinary CSS selectors for text/search inputs, textareas or explicit contenteditable regions. Playwright-only selectors, editor model adapters, callbacks and launch options are outside this mode. HTTP error detection depends on Safari exposing the navigation response status.
 
 ## Compare autosave timing
 

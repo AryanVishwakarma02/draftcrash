@@ -20,9 +20,9 @@ export async function startDemo() {
 <label for="draft">Write an answer</label><textarea autocomplete="off" id="draft"></textarea><label for="notes">Extra notes</label><textarea autocomplete="off" id="notes"></textarea><label for="password">Password</label><input id="password" type="password">
 <output id="state" aria-live="polite"></output>
 <script>
-  if (location.pathname === '/framed') {
+  if (location.pathname === '/framed' || location.pathname === '/framed-healthy') {
     const frame = document.createElement('iframe');
-    frame.src = '/code';
+    frame.src = location.pathname === '/framed' ? '/code' : '/healthy';
     document.body.append(frame);
   }
   if (location.pathname === '/code') {

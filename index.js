@@ -136,6 +136,13 @@ async function interceptSaves(page, path, evidence) {
   })
 }
 
+function fieldStatus(fields) {
+  if (fields.some(result => result.status === 'unverified')) return 'unverified'
+  if (fields.every(result => result.status === 'lost')) return 'lost'
+  if (fields.some(result => result.status === 'lost')) return 'partial'
+  return 'pass'
+}
+
 export async function audit({
   url, selector, selectors = [selector], frameSelector, settleMs: timing = 500, restoreMs = 1500,
   openDraft, browser: engine = process.env.DRAFTCRASH_BROWSER ?? 'chromium',
@@ -170,19 +177,19 @@ export async function audit({
     }
   }
   if (openDraft !== undefined && typeof openDraft !== 'function') throw new Error('openDraft must be a function')
+  const runs = delays.flatMap(settleMs => checks.map(name => ({ name, settleMs })))
   if (engine === 'safari') {
-    if (openDraft || selectors.length !== 1 || frameSelector || checks.length !== 1 || checks[0] !== 'reload' || Object.keys(launchOptions).length) {
-      throw new Error('Native Safari supports reload with one main-page text field and no launchOptions')
+    if (openDraft || checks.some(name => !['reload', 'reopen'].includes(name)) || Object.keys(launchOptions).length) {
+      throw new Error('Native Safari supports reload and reopen without openDraft or launchOptions')
     }
     if (process.platform !== 'darwin') throw new Error('Native Safari requires macOS. Use webkit for engine testing.')
-    const { safariReload } = await import('./safari.js')
+    const { safariTrial } = await import('./safari.js')
     const results = []
-    for (const settleMs of delays) {
-      const status = await safariReload(url, selectors[0], settleMs, restoreMs)
-      const result = { name: 'reload', status }
+    for (const { name, settleMs } of runs) {
+      const result = await safariTrial({ url, selectors, frameSelector, name, settleMs, restoreMs })
+      if (result.fields) result.status = fieldStatus(result.fields)
       if (Array.isArray(timing)) result.settleMs = settleMs
-      if (status === 'pass' || status === 'lost') result.fields = [{ field: 1, status }]
-      results.push(result)
+      results.push({ name, ...result })
     }
     return results
   }
@@ -192,7 +199,6 @@ export async function audit({
   const browser = checks.some(name => name !== 'restart') ? await engines[engine].launch(launchOptions) : null
   try {
     const results = []
-    const runs = delays.flatMap(settleMs => checks.map(name => ({ name, settleMs })))
     for (const { name, settleMs } of runs) {
       const trial = Array.isArray(timing) ? { name, settleMs } : { name }
       const failure = name === 'saveFailure'
@@ -258,11 +264,7 @@ export async function audit({
             return { field: index + 1, status: restored === null ? 'unverified' : restored === field.token ? 'pass' : 'lost' }
           }
         }))
-        let status = 'pass'
-        if (fieldResults.some(result => result.status === 'unverified')) status = 'unverified'
-        else if (fieldResults.every(result => result.status === 'lost')) status = 'lost'
-        else if (fieldResults.some(result => result.status === 'lost')) status = 'partial'
-        const result = { ...trial, status, fields: fieldResults }
+        const result = { ...trial, status: fieldStatus(fieldResults), fields: fieldResults }
         if (failure) result.evidence = evidence
         results.push(result)
       } catch {

@@ -2,40 +2,80 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Builder, By, until } from 'selenium-webdriver'
 
-export async function safariReload(url, selector, settleMs, restoreMs) {
+export async function safariTrial(options) {
   const driver = await new Builder().disableEnvironmentOverrides().forBrowser('safari').build()
-  const token = 'DraftCrash test ' + randomUUID()
-  const value = element => driver.executeScript('return arguments[0].value', element)
-  let populated = false
   try {
-    async function field() {
-      const status = await driver.executeScript("return performance.getEntriesByType('navigation')[0]?.responseStatus")
-      if (status && (status < 200 || status >= 300)) throw new Error('Document failed to load')
-      const matches = await driver.wait(until.elementsLocated(By.css(selector)), restoreMs)
-      if (matches.length !== 1 || !await driver.executeScript(
-        "return arguments[0].matches('textarea,input:not([type]),input[type=text],input[type=search]')", matches[0]
-      )) throw new Error('Expected a single text field')
-      return matches[0]
-    }
-    await driver.get(url)
-    const input = await field()
-    await input.clear()
-    await input.sendKeys(token)
-    if (await value(input) !== token) throw new Error('Input mismatch')
-    populated = true
-    await delay(settleMs)
-    await driver.navigate().refresh()
-    await driver.wait(until.stalenessOf(input), restoreMs)
-    const restored = await field()
-    const deadline = Date.now() + restoreMs
-    while (await value(restored) !== token) {
-      if (Date.now() >= deadline) return 'lost'
-      await delay(50)
-    }
-    return 'pass'
-  } catch {
-    return populated ? 'unverified' : 'setup-error'
+    return await webdriverTrial(driver, options)
   } finally {
     await driver.quit()
+  }
+}
+
+export async function webdriverTrial(driver, { url, selectors, frameSelector, name, settleMs, restoreMs }) {
+  const tokens = selectors.map(() => 'DraftCrash test ' + randomUUID())
+  let populated = false
+  async function enterDocument() {
+    const status = await driver.executeScript("return performance.getEntriesByType('navigation')[0]?.responseStatus")
+    if (status && (status < 200 || status >= 300)) throw new Error('Document failed to load')
+    if (frameSelector) {
+      const frames = await driver.wait(until.elementsLocated(By.css(frameSelector)), restoreMs)
+      if (frames.length !== 1) throw new Error('Expected one frame')
+      await driver.switchTo().frame(frames[0])
+    }
+  }
+  // Resolve again on every poll because editors may replace their DOM during hydration.
+  function snapshot(writing) {
+    return driver.executeScript(function (selectors, tokens, writing) {
+      return selectors.map((selector, index) => {
+        const matches = document.querySelectorAll(selector)
+        if (matches.length !== 1) return null
+        const el = matches[0]
+        const editable = el.isContentEditable && el.hasAttribute('contenteditable')
+        if (!editable && !el.matches('textarea,input:not([type]),input[type=text],input[type=search]')) return null
+        if (writing) return el
+        const value = editable ? el.innerText.replaceAll('\u00a0', ' ') : el.value
+        return value === tokens[index] ? 'pass' : 'lost'
+      })
+    }, selectors, tokens, writing)
+  }
+  try {
+    await driver.get(url)
+    await enterDocument()
+    const inputs = await driver.wait(async () => {
+      const fields = await snapshot(true)
+      return fields.every(Boolean) && fields
+    }, restoreMs)
+    for (const [index, input] of inputs.entries()) {
+      await input.clear()
+      await input.sendKeys(tokens[index])
+    }
+    if ((await snapshot(false)).some(status => status !== 'pass')) throw new Error('Input mismatch')
+    populated = true
+    await delay(settleMs)
+    await driver.switchTo().defaultContent()
+    if (name === 'reopen') {
+      const original = await driver.getWindowHandle()
+      await driver.switchTo().newWindow('tab')
+      const fresh = await driver.getWindowHandle()
+      await driver.switchTo().window(original)
+      await driver.close()
+      await driver.switchTo().window(fresh)
+      await driver.get(url)
+    } else {
+      const root = await driver.findElement(By.css('html'))
+      await driver.navigate().refresh()
+      await driver.wait(until.stalenessOf(root), restoreMs)
+    }
+    await enterDocument()
+    const deadline = Date.now() + restoreMs
+    while (true) {
+      const statuses = await snapshot(false)
+      if (statuses.every(status => status === 'pass') || Date.now() >= deadline) {
+        return { fields: statuses.map((status, i) => ({ field: i + 1, status: status ?? 'unverified' })) }
+      }
+      await delay(50)
+    }
+  } catch {
+    return { status: populated ? 'unverified' : 'setup-error' }
   }
 }

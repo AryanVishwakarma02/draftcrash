@@ -11,16 +11,25 @@ test('invalid engines and unsupported Safari scenarios fail before launch', asyn
 })
 
 if (process.env.DRAFTCRASH_SAFARI === '1') {
-  test('native Safari reload distinguishes saved, lost and unsupported fields', async t => {
-    // A developer's Selenium defaults must never redirect a native Safari audit.
+  test('native Safari verifies both interruptions, frames, partial recovery and rejected fields', async t => {
     process.env.SELENIUM_BROWSER = 'unsupported'
     const { server, url } = await startDemo()
     t.after(() => server.close())
-    for (const [path, selector, expected] of [
-      ['/healthy', '#draft', 'pass'], ['/broken', '#draft', 'lost'], ['/healthy', '#password', 'setup-error'],
+    const config = { browser: 'safari', settleMs: 100, restoreMs: 2500 }
+    for (const [path, selectors, expected, frameSelector] of [
+      ['/healthy', ['#draft', '#notes'], 'pass'],
+      ['/partial', ['#draft', '#notes'], 'partial'],
+      ['/keyboard', ['article'], 'pass'],
+      ['/framed-healthy', ['#draft'], 'pass', 'iframe'],
+      ['/broken', ['#draft'], 'lost'],
+      ['/healthy', ['#draft', '#password'], 'setup-error'],
     ]) {
-      const [result] = await audit({ url: url + path, browser: 'safari', selector })
-      assert.equal(result.status, expected)
+      const results = await audit({ ...config, url: url + path, selectors, frameSelector, checks: ['reload', 'reopen'] })
+      assert.deepEqual(results.map(row => row.status), [expected, expected], path)
+      if (expected === 'partial') {
+        for (const row of results) assert.deepEqual(row.fields.map(f => f.status), ['pass', 'lost'])
+      }
+      assert.doesNotMatch(JSON.stringify(results), /DraftCrash test/)
     }
   })
 }
