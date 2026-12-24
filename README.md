@@ -43,7 +43,7 @@ Firefox can restore form values itself on reload. The demo disables this on its 
 
 [Playwright WebKit](https://playwright.dev/docs/browsers#webkit) and Apple Safari are separate targets. For Safari, install the optional client with `npm install --no-save selenium-webdriver@4.35.0`, [enable SafariDriver](https://www.selenium.dev/documentation/webdriver/browsers/safari/) with `safaridriver --enable` and set `"browser": "safari"` before running `npm run audit`.
 
-Native Safari defaults to reload. Set `"checks": ["reload", "reopen"]` for both reload and fresh-tab recovery. Timing sweeps, multiple fields, partial recovery and a single iframe are supported. Use ordinary CSS selectors for text/search inputs, textareas or explicit contenteditable regions. Playwright-only selectors, editor model adapters, callbacks and launch options are outside this mode. HTTP error detection depends on Safari exposing the navigation response status.
+Native Safari defaults to reload. Set `"checks": ["reload", "reopen"]` for both reload and fresh-tab recovery. Timing sweeps, multiple fields, partial recovery and a single iframe are supported. Use ordinary CSS selectors for text/search inputs, textareas or explicit contenteditable regions. Safari also supports a Monaco root with a data-uri attribute and a matching model exposed by window.monaco. It writes the model directly and reads it back. The JavaScript showEditor callback receives a Selenium driver in this mode. Playwright-only selectors, openDraft and launch options are unsupported. HTTP error detection depends on Safari exposing the navigation response status.
 
 ## Compare autosave timing
 
@@ -178,6 +178,8 @@ The JavaScript-only `openDraft(page, url)` callback runs once per trial and must
 
 [The workflow benchmark](demo/workflows.js) tests reload, reopening the original URL and offline editing at 0 and 1,500 ms. It uses isolated browser contexts and a 3,500 ms recovery window. For Node-RED, DraftCrash edits the name and body of a comment without clicking Done or Deploy. The JavaScript callback `showEditor(page)` reveals the same node on each visit, including recovery. Keep it free of writes so it cannot recreate a missing draft.
 
+For native Safari, run the **Safari app benchmarks** workflow in GitHub Actions. It checks reload and reopening at both delays on macOS with a 10-second recovery window. Download the safari-results artifact for JSON and HTML reports. A setup error or unverified trial fails the job. Loss is a measured result.
+
 On Windows, each of Edge, Firefox and WebKit ran six checks per application. At 1,500 ms, CyberChef recovered reloads and offline edits in all three browsers. Reopening the original URL lost the input in all six trials across both delays. A separate Edge check confirmed that opening the updated URL in a fresh context restored the draft from its fragment. **Treat the updated URL as private.** Immediate reload results varied across runs.
 
 Node-RED restored neither field in the 18 trials. These were unconfirmed edits to the comment dialog. The benchmark never deployed the flow.
@@ -198,6 +200,17 @@ node node_modules/node-red/red.js --userDir data --settings data/settings.js --s
 ```
 
 From the repository root in a third terminal, run `node demo/workflows.js` with `DRAFTCRASH_BROWSER` set to `chromium`, `firefox` or `webkit`. Each run writes HTML and JSON files under `reports` with the engine and app name. Stop both servers with Ctrl+C when finished.
+
+### WordPress and Jupyter Notebook
+
+[The publishing benchmark](demo/publishing.js) checks an existing WordPress 6.8.3 draft title inside the block editor iframe and one Markdown cell in Jupyter Notebook 7.5.2. It waits 1,500 ms before reload or reopening the original URL and allows 4 seconds for recovery. It never clicks Save or Publish. Both apps may autosave, so use only disposable local data.
+
+1. Start an isolated WordPress Playground on loopback port 38126 with automatic login. Create a scratch draft using the default block editor and set `WP_DRAFT_ID` to its numeric post ID. Keep this instance inaccessible from the network.
+2. In a fresh directory, create `draft.ipynb` containing exactly one rendered Markdown cell with placeholder text. Run `uv tool run --python 3.12 --from notebook==7.5.2 jupyter-notebook --no-browser --ip=127.0.0.1 --port=38125 --ServerApp.port_retries=0 --ServerApp.terminals_enabled=False`. Set `JUPYTER_TOKEN` in the benchmark terminal to the temporary server token. The runner dismisses kernel selection without executing a cell.
+3. Run `node demo/publishing.js` from the DraftCrash root with `DRAFTCRASH_BROWSER` set to `chromium`, `firefox` or `webkit`. Shut down both services afterward. Only the app and version appear in the reports, never the token or draft URL.
+
+On Windows, neither app restored the new text after either interruption on Edge, Firefox or WebKit. These 12 checks cover unsaved edits during the first 1.5 seconds. They do not measure recovery after explicit saves or longer autosave intervals.
+
 
 ### Retest the Notepad fix
 

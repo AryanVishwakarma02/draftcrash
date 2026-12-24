@@ -1,10 +1,6 @@
-import { audit } from '../index.js'
-import { buildReport, renderReport } from '../report.js'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { benchmark } from './benchmark.js'
 
-const browser = process.env.DRAFTCRASH_BROWSER ?? 'chromium'
-const safari = browser === 'safari'
-await mkdir('reports', { recursive: true })
+const safari = process.env.DRAFTCRASH_BROWSER === 'safari'
 for (const app of [
   { name: 'cyberchef', repo: 'gchq/CyberChef', version: '11.7.0',
     url: 'http://127.0.0.1:38123/CyberChef_v11.7.0.html', selectors: ['#input-text .cm-content'] },
@@ -36,21 +32,8 @@ for (const app of [
     },
   },
 ]) {
-  const results = await audit({
-    ...app, browser, checks: safari ? ['reload', 'reopen'] : ['reload', 'reopen', 'offlineEdit'],
+  await benchmark(app, {
+    checks: safari ? ['reload', 'reopen'] : ['reload', 'reopen', 'offlineEdit'],
     settleMs: [0, 1500], restoreMs: safari ? 10000 : 3500,
-    launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
-    openDraft: safari ? undefined : async (page, url) => {
-      const origin = new URL(url).origin
-      await page.context().route('**/*', route =>
-        new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
-      return page.goto(url)
-    },
   })
-  console.log(browser, app.name, results.map(row => row.name + '@' + row.settleMs + '=' + row.status).join(' '))
-  if (results.some(row => ['setup-error', 'unverified'].includes(row.status))) process.exitCode = 1
-  const report = { ...buildReport(results, browser), repo: app.repo, version: app.version }
-  const prefix = 'reports/' + browser + '-' + app.name
-  await writeFile(prefix + '.json', JSON.stringify(report, null, 2) + '\n')
-  await writeFile(prefix + '.html', renderReport(report))
 }
