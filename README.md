@@ -174,6 +174,31 @@ In a third terminal at the DraftCrash root set `JUPYTER_TOKEN` to the token from
 
 The JavaScript-only `openDraft(page, url)` callback runs once per trial and must return the initial navigation response. VS Code uses it to create an untitled document. Reopening skips the callback to avoid creating another document. Select a single visible `.monaco-editor` root. The probe compares one visible line, so full multi-line Monaco documents are outside its scope.
 
+### CyberChef and Node-RED
+
+[The workflow benchmark](demo/workflows.js) tests reload, reopening the original URL and offline editing at 0 and 1,500 ms. It uses isolated browser contexts and a 3,500 ms recovery window. For Node-RED, DraftCrash edits the name and body of a comment without clicking Done or Deploy. The JavaScript callback `showEditor(page)` reveals the same node on each visit, including recovery. Keep it free of writes so it cannot recreate a missing draft.
+
+On Windows, each of Edge, Firefox and WebKit ran six checks per application. At 1,500 ms, CyberChef recovered reloads and offline edits in all three browsers. Reopening the original URL lost the input in all six trials across both delays. A separate Edge check confirmed that opening the updated URL in a fresh context restored the draft from its fragment. **Treat the updated URL as private.** Immediate reload results varied across runs.
+
+Node-RED restored neither field in the 18 trials. These were unconfirmed edits to the comment dialog. The benchmark never deployed the flow.
+
+Use two local servers and synthetic data only. Extract the [CyberChef 11.7.0 release](https://github.com/gchq/CyberChef/releases/tag/v11.7.0) into `reports/chef` with `CyberChef_v11.7.0.html` at its root. From the repository root, start the first server.
+
+```sh
+python -m http.server 38123 --bind 127.0.0.1 --directory reports/chef
+```
+
+In a second terminal, use a fresh Node-RED directory. Copy the supplied settings and flow once. These PowerShell commands bind the editor to loopback and keep flows stopped.
+
+```powershell
+npm install --prefix reports/red --ignore-scripts node-red@4.1.3
+Copy-Item demo/node-red reports/red/data -Recurse
+Set-Location reports/red
+node node_modules/node-red/red.js --userDir data --settings data/settings.js --safe
+```
+
+From the repository root in a third terminal, run `node demo/workflows.js` with `DRAFTCRASH_BROWSER` set to `chromium`, `firefox` or `webkit`. Each run writes HTML and JSON files under `reports` with the engine and app name. Stop both servers with Ctrl+C when finished.
+
 ### Retest the Notepad fix
 
 Run `npm run test:upstream -- --fixed` after cloning Notepad as above. The runner applies [the patch](demo/notepad-autosave.patch) to a temporary copy of the pinned script and saves separate results in `reports/notepad-fixed-timing.html` and `reports/notepad-fixed-tabs.html`. The unmodified test run also writes `reports/notepad-tabs.html` and `reports/zenpen-tabs.html`.
