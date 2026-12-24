@@ -21,6 +21,18 @@ async function readField(locator, field, options) {
   return locator.inputValue(options)
 }
 
+async function linkRestoresDraft(page, updated, fields, restoreMs) {
+  try {
+    await page.goto('about:blank')
+    requireSuccessfulNavigation(await page.goto(updated))
+    await Promise.all(fields.map(field => expectDraft(field.locate(page), field, restoreMs)))
+    return true
+  } catch {
+    // An inconclusive link check must preserve the original trial.
+    return false
+  }
+}
+
 async function writeDraft(page, fields) {
   for (const field of fields) {
     const locator = field.locate(page)
@@ -241,6 +253,10 @@ export async function audit({
           field.codeEditor = kind === 'code'
           field.editableRegion = kind === 'editor'
         }
+        const original = page.url()
+        const linkSetting = name === 'reopen' && await page.evaluate(() =>
+          [...document.querySelectorAll('input[type=checkbox]:checked')].some(box =>
+            [...box.labels].some(label => /^(?:update|sync) (?:the )?(?:url|link) when (?:the )?(?:input|text|draft|document|content)(?: or \w+)? changes[.]?$/i.test(label.textContent.trim()))))
         if (failure) await interceptSaves(page, savePath, evidence)
         await writeDraft(page, fields)
         populated = true
@@ -253,6 +269,7 @@ export async function audit({
           }
           if (savedSelector) evidence.savedVisible = await page.locator(savedSelector).isVisible()
         }
+        const updated = page.url()
         if (name === 'staleTab') {
           page = await staleTab(page, context, url, fields, settleMs, restoreMs, showEditor)
         } else {
@@ -273,6 +290,12 @@ export async function audit({
           }
         }))
         const result = { ...trial, status: fieldStatus(fieldResults), fields: fieldResults }
+        if (linkSetting && result.status === 'lost' && updated !== original &&
+            new URL(updated).hash && updated.split('#')[0] === original.split('#')[0] &&
+            new URL(updated).origin === new URL(url).origin &&
+            await linkRestoresDraft(page, updated, fields, restoreMs)) {
+          result.updatedLinkRestored = true
+        }
         if (failure) result.evidence = evidence
         results.push(result)
       } catch {

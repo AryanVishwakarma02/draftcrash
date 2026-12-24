@@ -1,4 +1,8 @@
-export function buildReport(results, browser = process.env.DRAFTCRASH_BROWSER ?? 'chromium') {
+export function buildReport(results, browser = process.env.DRAFTCRASH_BROWSER ?? 'chromium', expectedRecovery = {}) {
+  if (!expectedRecovery || typeof expectedRecovery !== 'object' || Array.isArray(expectedRecovery) ||
+      Object.entries(expectedRecovery).some(([name, value]) => typeof value !== 'boolean' || !results.some(row => row.name === name))) {
+    throw new Error('expectedRecovery must map selected check names to true or false')
+  }
   const totals = { pass: 0, lost: 0, partial: 0, unverified: 0, 'setup-error': 0 }
   for (const result of results) totals[result.status]++
   return {
@@ -7,12 +11,33 @@ export function buildReport(results, browser = process.env.DRAFTCRASH_BROWSER ??
     scenarioCount: results.length,
     fullyRecovered: totals.pass,
     totals,
-    scenarios: results,
+    scenarios: results.map(row => ({
+      ...row, explanation: explain(row, Object.hasOwn(expectedRecovery, row.name) ? expectedRecovery[row.name] : undefined, results),
+    })),
   }
 }
 
 const escape = value => String(value).replace(/[&<>"']/g, character =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character])
+
+function explain(row, expected, results = []) {
+  if (row.status === 'setup-error') return 'DraftCrash could not verify the starting draft. Check the editor setup.'
+  if (row.status === 'unverified') return 'DraftCrash could not confirm what came back. Try this check again.'
+  if (row.status === 'partial') return 'Some fields came back and others did not. Check the saving rules for each field.'
+  if (row.status === 'pass') return expected === false
+    ? 'The text came back even though you expected it to clear. Check the app’s clearing behavior.'
+    : 'The latest test text came back in every field.'
+  if (row.evidence?.savedVisible) return 'Possible bug. The app showed “Saved”, but the latest text was missing.'
+  if (expected === true) return 'Possible bug. You expected the app to keep the text, but the latest edit was missing.'
+  if (expected === false) return 'Expected behavior under your rule. You said the app should clear this draft.'
+  if (row.updatedLinkRestored) return 'Likely by design. The app is set to update the link as you type. The original link lost the edit, but opening the updated link brought it back. Keep that link private.'
+  const later = results.find(other => other.name === row.name && other.settleMs > row.settleMs && other.status === 'pass')
+  if (later) return 'The edit was missing this time. It came back after waiting ' + later.settleMs + ' ms in another test. The app may need time to save.'
+  return 'The latest text was missing. Does the app promise to keep edits through this interruption?'
+}
+
+const actions = { reload: 'Refresh the page', reopen: 'Close the tab and open the original link', offlineEdit: 'Edit offline, reconnect and refresh' }
+const action = name => escape(Object.hasOwn(actions, name) ? actions[name] : name)
 
 const labels = { pass: 'Recovered', lost: 'Lost', partial: 'Partial', unverified: 'Unverified', 'setup-error': 'Setup error' }
 
@@ -38,7 +63,7 @@ function timingTable(results) {
       if (!trial) return '<td>Untested</td>'
       return `<td><span class="badge ${escape(trial.status)}">${escape(labels[trial.status])}</span></td>`
     })
-    return `<tr><th scope="row">${escape(name)}</th>${cells.join('')}</tr>`
+    return `<tr><th scope="row">${action(name)}</th>${cells.join('')}</tr>`
   })
   return `<section aria-labelledby="timing"><h2 id="timing">Recovery by delay</h2>
 <p>Each column shows the configured wait after editing. Each cell represents one trial.</p>
@@ -52,8 +77,8 @@ export function renderReport(report) {
   const cards = Object.entries(report.totals).map(([status, count]) =>
     `<article><span>${escape(labels[status])}</span><strong>${escape(count)}</strong></article>`).join('')
   const rows = report.scenarios.map(result => `<tr data-status="${escape(result.status)}">
-    <th scope="row">${escape(result.name)}${result.settleMs === undefined ? '' : ' · ' + escape(result.settleMs) + ' ms'}${result.evidence ? '<p class="finding">' + escape(saveFinding(result)) + '</p>' : ''}</th>
-    <td><span class="badge ${escape(result.status)}">${escape(labels[result.status])}</span></td>
+    <th scope="row">${action(result.name)}${result.settleMs === undefined ? '' : ' · ' + escape(result.settleMs) + ' ms'}${result.evidence ? '<p class="finding">' + escape(saveFinding(result)) + '</p>' : ''}</th>
+    <td><span class="badge ${escape(result.status)}">${escape(labels[result.status])}</span><p>${escape(result.explanation ?? explain(result))}</p></td>
     <td>${result.fields?.map(field => 'Field ' + escape(field.field) + ': ' + escape(labels[field.status]) +
       (field.previousVersion ? ' (older version restored)' : '')).join('<br>') ?? 'No field evidence'}</td>
   </tr>`).join('')
@@ -72,7 +97,8 @@ header{border-bottom:1px solid var(--border);padding-bottom:28px;margin-bottom:2
 </style></head><body><main>
 <header><small>DraftCrash / Recovery audit · ${escape(report.browser)}</small><h1>${escape(report.fullyRecovered)} of ${escape(report.scenarioCount)} ${timing ? "trials" : "scenarios"} recovered</h1>
 ${report.repo ? `<p>${escape(report.repo)} · ${escape(report.version ?? report.sha?.slice(0, 10) ?? 'unknown revision')}${report.settleMs === undefined ? "" : " · " + escape(report.settleMs) + " ms before interruption"}</p>` : ''}
-<p>Each scenario used synthetic draft text. Partial and unverified outcomes require further investigation.</p></header>
+<p>DraftCrash typed test text and checked for it after each interruption. <strong>Recovered</strong> means the same text came back. <strong>Lost</strong> means it was missing or different when checked. The app may still have a copy elsewhere.</p>
+<p><strong>Is it a bug?</strong> A loss is a possible bug if the app promised to keep that edit. An app may deliberately clear unsaved work. DraftCrash looks for saving clues and checks whether an updated link brings the text back. Your own rules take priority over guesses.</p></header>
 <section class="grid" aria-label="Scenario outcome counts">${cards}</section>
 ${timing}
 <div class="toolbar"><h2>Scenario evidence</h2><label>Filter outcomes <select id="filter"><option value="all">All outcomes</option>${Object.entries(labels).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label></div>

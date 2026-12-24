@@ -232,3 +232,19 @@ test('reopens a 20-field editor and checks each saved value independently', asyn
   await assert.rejects(audit({ url, selectors: [...selectors, '#extra'] }), /twenty/)
   await assert.rejects(audit({ url, selectors, showEditor: 'click' }), /showEditor/)
 })
+
+test('a link setting needs a verified restore and keeps the original loss', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  for (const path of ['/link', '/broken-link']) {
+    const rows = await audit({ url: url + path, selector: '#draft', checks: ['reopen'],
+      settleMs: 0, restoreMs: 400, launchOptions })
+    assert.equal(rows[0].status, 'lost')
+    assert.equal(rows[0].updatedLinkRestored, path === '/link' ? true : undefined)
+    assert.doesNotMatch(JSON.stringify(rows), /DraftCrash|localhost|127\.0\.0\.1/)
+    const report = buildReport(rows)
+    assert.equal(renderReport(report).includes('Likely by design'), path === '/link')
+    assert.match(buildReport(rows, 'chromium', { reopen: true }).scenarios[0].explanation, /Possible bug/)
+  }
+})

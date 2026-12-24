@@ -33,3 +33,25 @@ test('renders package versions without a git revision', () => {
   const html = renderReport({ ...buildReport([]), repo: 'example', version: '5.4.1<test>' })
   assert.match(html, /5\.4\.1&lt;test&gt;/)
 })
+
+test('loss needs an expectation or a saved indicator before suggesting a bug', () => {
+  const row = { name: 'reload', status: 'lost' }
+  const explain = (expectedRecovery, evidence) =>
+    buildReport([{ ...row, evidence }], 'chromium', expectedRecovery).scenarios[0].explanation
+  assert.match(explain(), /Does the app promise/)
+  assert.match(explain({ reload: true }), /Possible bug/)
+  assert.match(explain({ reload: false }), /Expected behavior/)
+  assert.match(explain({ reload: false }, { savedVisible: true }), /Possible bug/)
+  assert.throws(() => explain({ reload: 'false' }), /expectedRecovery/)
+  assert.throws(() => explain({ typo: true }), /expectedRecovery/)
+})
+
+test('only compares recovery after the same interruption at a longer delay', () => {
+  const report = buildReport([
+    { name: 'reopen', status: 'lost', settleMs: 0 },
+    { name: 'reload', status: 'lost', settleMs: 0 },
+    { name: 'reload', status: 'pass', settleMs: 1500 },
+  ])
+  assert.doesNotMatch(report.scenarios[0].explanation, /1500/)
+  assert.match(report.scenarios[1].explanation, /1500 ms/)
+})

@@ -61,6 +61,11 @@ export async function startDemo() {
       state.textContent = response.ok || location.pathname === '/false-saved' ? 'Saved' : 'Local copy';
     });
   }
+  if (location.pathname === '/link' || location.pathname === '/broken-link') {
+    draft.insertAdjacentHTML('beforebegin', '<label><input type="checkbox" checked>Update the URL when the input changes</label>');
+    if (location.pathname === '/link') draft.value = decodeURIComponent(location.hash.slice(1));
+    draft.oninput = () => history.replaceState(null, '', '#' + encodeURIComponent(draft.value));
+  }
   if (location.pathname === '/session-only') {
     draft.value = sessionStorage.getItem('draft') || '';
     draft.addEventListener('input', () => sessionStorage.setItem('draft', draft.value));

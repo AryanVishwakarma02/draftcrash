@@ -33,6 +33,14 @@ Create draftcrash.json:
 
 Use "selectors": ["#draft", "#notes"] for a multi-field audit. Fields are reported by their 1-based index, and mixed recovery is marked partial. Optionally set "checks" to an array such as ["reload", "reopen"] to run only selected scenarios. Run npm run audit. The CLI saves a versioned JSON report in reports/draftcrash.json, with scenario outcomes and per-field evidence. Open reports/draftcrash.html for a filterable visual report that works offline. The command exits 1 if any scenario fails or cannot be verified and 2 for configuration or execution errors.
 
+### Does a missing draft count as a bug?
+
+DraftCrash compares each loss with longer waits for the same action. When a later trial recovers, the report points out a possible save delay.
+
+On Playwright, the reopen check looks for a checked English option such as “Update the URL when the input changes”. If the original link loses every field and only the URL fragment changed, DraftCrash tries the updated link on the same origin in the same browser context. When all test values return, it records `updatedLinkRestored: true` and explains that recovery through the link appears intentional. The original trial still counts as lost. Reports omit both links and the text. A successful retry gives a clue about the design. It cannot establish every saving promise the app makes.
+
+Add `"expectedRecovery": { "reload": true, "reopen": false }` to the audit JSON if your app promises to keep edits on refresh and clear them on reopening. Use only checks included in the run. Each rule applies to all delays for that check. Omit a rule when the design is unknown. The report explains the result alongside your expectation. A visible Saved indicator followed by missing text flags a possible bug even if clearing was expected. Recovery counts and CLI exit codes still measure how much text returned.
+
 ## Choose a browser
 
 Run `npx playwright install firefox webkit` and set `"browser": "firefox"` or `"browser": "webkit"` in your JSON file. Chromium is the default. The CLI, demo, benchmarks and tests also accept the `DRAFTCRASH_BROWSER` environment variable. Explicit JSON settings win. Clear `BROWSER_CHANNEL` when switching away from Chromium. Reports record the selected engine.
