@@ -80,7 +80,7 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
       await input.clear()
       await input.sendKeys(tokens[index])
     }
-    if ((await snapshot(false)).some(status => status !== 'pass')) throw new Error('Input mismatch')
+    await driver.wait(async () => (await snapshot(false)).every(status => status === 'pass'), restoreMs)
     populated = true
     await delay(settleMs)
     await driver.switchTo().defaultContent()

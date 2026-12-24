@@ -13,7 +13,18 @@ for (const app of [
     async showEditor(page) {
       if (safari) {
         await page.wait(() => page.executeScript("return !!document.querySelector('#abc101')"), 15000)
-        await page.executeScript("RED.editor.edit(RED.nodes.node('abc101'))")
+        await page.executeScript(function () {
+          const decline = [...document.querySelectorAll('button')].find(button =>
+            button.textContent.trim() === 'No, do not enable notifications')
+          decline?.click()
+          RED.editor.edit(RED.nodes.node('abc101'))
+        })
+        await page.wait(() => page.executeScript(function () {
+          const name = document.querySelector('#node-input-name')
+          const editor = document.querySelector('.monaco-editor[data-uri]')
+          return !!(name && editor && window.monaco?.editor.getModels().length &&
+            !window.jQuery(':animated').length && name.getClientRects().length)
+        }), 15000)
         return
       }
       const node = page.locator('#abc101')
