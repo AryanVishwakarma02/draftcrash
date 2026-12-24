@@ -33,4 +33,30 @@ if (process.env.DRAFTCRASH_SAFARI === '1') {
       assert.doesNotMatch(JSON.stringify(results), /DraftCrash test/)
     }
   })
+
+  test('Safari matches Monaco models by URI and waits for asynchronous writes', async t => {
+    const { server, url } = await startDemo()
+    t.after(() => server.close())
+    const results = await audit({
+      url, browser: 'safari', selector: '.monaco-editor', checks: ['reload', 'reopen'],
+      settleMs: 0, restoreMs: 3000,
+      async showEditor(driver) {
+        await driver.executeScript(function () {
+          const el = document.createElement('div')
+          el.className = 'monaco-editor'
+          el.dataset.uri = 'draft'
+          document.body.append(el)
+          window.monaco = { editor: { getModels: () => [
+            { uri: 'other', getValue: () => 'Wrong model' },
+            {
+              uri: 'draft',
+              getValue: () => localStorage.getItem('draft') || '',
+              setValue: value => setTimeout(() => localStorage.setItem('draft', value), 250),
+            },
+          ] } }
+        })
+      },
+    })
+    assert.deepEqual(results.map(row => row.status), ['pass', 'pass'])
+  })
 }
