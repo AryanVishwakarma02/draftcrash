@@ -29,12 +29,13 @@ export async function safariTrials(options, runs) {
   }
 }
 
-export async function webdriverTrial(driver, { url, selectors, frameSelector, name, settleMs, restoreMs }) {
+export async function webdriverTrial(driver, { url, selectors, frameSelector, name, settleMs, restoreMs, showEditor }) {
   const tokens = selectors.map(() => 'DraftCrash test ' + randomUUID())
   let populated = false
   async function enterDocument() {
     const status = await driver.executeScript("return performance.getEntriesByType('navigation')[0]?.responseStatus")
     if (status && (status < 200 || status >= 300)) throw new Error('Document failed to load')
+    await showEditor?.(driver)
     if (frameSelector) {
       const frames = await driver.wait(until.elementsLocated(By.css(frameSelector)), restoreMs)
       if (frames.length !== 1) throw new Error('Expected one frame')
@@ -48,6 +49,12 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
         const matches = document.querySelectorAll(selector)
         if (matches.length !== 1) return null
         const el = matches[0]
+        if (el.matches('.monaco-editor[data-uri]')) {
+          const model = window.monaco?.editor.getModels().find(m => m.uri.toString() === el.dataset.uri)
+          if (!model) return null
+          if (writing) return { monaco: el.dataset.uri }
+          return model.getValue() === tokens[index] ? 'pass' : 'lost'
+        }
         const editable = el.isContentEditable && el.hasAttribute('contenteditable')
         if (!editable && !el.matches('textarea,input:not([type]),input[type=text],input[type=search]')) return null
         if (writing) return el
@@ -64,6 +71,12 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
       return fields.every(Boolean) && fields
     }, restoreMs)
     for (const [index, input] of inputs.entries()) {
+      if (input.monaco) {
+        await driver.executeScript(function (uri, token) {
+          window.monaco.editor.getModels().find(m => m.uri.toString() === uri).setValue(token)
+        }, input.monaco, tokens[index])
+        continue
+      }
       await input.clear()
       await input.sendKeys(tokens[index])
     }
@@ -93,7 +106,8 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
       }
       await delay(50)
     }
-  } catch {
+  } catch (error) {
+    if (process.env.DRAFTCRASH_SAFARI === '1') console.warn(name, populated ? 'restore' : 'setup', error.name)
     return { status: populated ? 'unverified' : 'setup-error' }
   }
 }

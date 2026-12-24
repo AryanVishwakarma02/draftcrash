@@ -3,13 +3,19 @@ import { buildReport, renderReport } from '../report.js'
 import { mkdir, writeFile } from 'node:fs/promises'
 
 const browser = process.env.DRAFTCRASH_BROWSER ?? 'chromium'
+const safari = browser === 'safari'
 await mkdir('reports', { recursive: true })
 for (const app of [
   { name: 'cyberchef', repo: 'gchq/CyberChef', version: '11.7.0',
     url: 'http://127.0.0.1:38123/CyberChef_v11.7.0.html', selectors: ['#input-text .cm-content'] },
   { name: 'node-red', repo: 'node-red/node-red', version: '4.1.3',
-    url: 'http://127.0.0.1:38124/', selectors: ['#node-input-name', '.monaco-editor:visible'],
+    url: 'http://127.0.0.1:38124/', selectors: ['#node-input-name', safari ? '.monaco-editor[data-uri]' : '.monaco-editor:visible'],
     async showEditor(page) {
+      if (safari) {
+        await page.wait(() => page.executeScript("return !!document.querySelector('#abc101')"), 15000)
+        await page.executeScript("RED.editor.edit(RED.nodes.node('abc101'))")
+        return
+      }
       const node = page.locator('#abc101')
       await node.waitFor()
       const decline = page.getByText('No, do not enable notifications', { exact: true })
@@ -20,9 +26,10 @@ for (const app of [
   },
 ]) {
   const results = await audit({
-    ...app, browser, checks: ['reload', 'reopen', 'offlineEdit'], settleMs: [0, 1500], restoreMs: 3500,
+    ...app, browser, checks: safari ? ['reload', 'reopen'] : ['reload', 'reopen', 'offlineEdit'],
+    settleMs: [0, 1500], restoreMs: safari ? 10000 : 3500,
     launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
-    async openDraft(page, url) {
+    openDraft: safari ? undefined : async (page, url) => {
       const origin = new URL(url).origin
       await page.context().route('**/*', route =>
         new URL(route.request().url()).origin === origin ? route.continue() : route.abort())

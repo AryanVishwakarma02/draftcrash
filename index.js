@@ -186,12 +186,12 @@ export async function audit({
   if (openDraft !== undefined && typeof openDraft !== 'function') throw new Error('openDraft must be a function')
   const runs = delays.flatMap(settleMs => checks.map(name => ({ name, settleMs })))
   if (engine === 'safari') {
-    if (openDraft || showEditor || checks.some(name => !['reload', 'reopen'].includes(name)) || Object.keys(launchOptions).length) {
-      throw new Error('Native Safari supports reload and reopen without callbacks or launchOptions')
+    if (openDraft || checks.some(name => !['reload', 'reopen'].includes(name)) || Object.keys(launchOptions).length) {
+      throw new Error('Native Safari supports reload and reopen without openDraft or launchOptions')
     }
     if (process.platform !== 'darwin') throw new Error('Native Safari requires macOS. Use webkit for engine testing.')
     const { safariTrials } = await import('./safari.js')
-    const results = await safariTrials({ url, selectors, frameSelector, restoreMs }, runs)
+    const results = await safariTrials({ url, selectors, frameSelector, restoreMs, showEditor }, runs)
     return results.map((result, i) => {
       const { name, settleMs } = runs[i]
       if (result.fields) result.status = fieldStatus(result.fields)
