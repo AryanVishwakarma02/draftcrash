@@ -244,7 +244,34 @@ test('a link setting needs a verified restore and keeps the original loss', asyn
     assert.equal(rows[0].updatedLinkRestored, path === '/link' ? true : undefined)
     assert.doesNotMatch(JSON.stringify(rows), /DraftCrash|localhost|127\.0\.0\.1/)
     const report = buildReport(rows)
-    assert.equal(renderReport(report).includes('Likely by design'), path === '/link')
+    assert.equal(renderReport(report).includes('Link recovery verified'), path === '/link')
     assert.match(buildReport(rows, 'chromium', { reopen: true }).scenarios[0].explanation, /Possible bug/)
+  }
+})
+
+test('distinguishes a new save message from an old one and manual controls', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  for (const [before, after, clue] of [
+    ['', 'Saved', 'newConfirmation'],
+    ['Saved', 'Save draft', 'saveRequested'],
+    ['Saved', 'Saved', undefined],
+    ['Save and create checkpoint (Ctrl+S)', 'Save and create checkpoint (Ctrl+S)', 'checkpoint'],
+  ]) {
+    const [row] = await audit({
+      url: url + '/broken', checks: ['reload'], selector: '#draft', settleMs: 0, restoreMs: 150, launchOptions,
+      async showEditor(page) {
+        await page.evaluate(([before, after]) => {
+          const status = document.querySelector('#state')
+          status.textContent = before
+          document.querySelector('#draft').oninput = () => { status.textContent = after }
+        }, [before, after])
+      },
+    })
+    assert.equal(row.status, 'lost')
+    assert.equal(row.saveClue, clue)
+    const [scenario] = buildReport([row]).scenarios
+    assert.equal(scenario.explanation.includes('Possible bug'), clue === 'newConfirmation')
   }
 })

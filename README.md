@@ -35,11 +35,13 @@ Use "selectors": ["#draft", "#notes"] for a multi-field audit. Fields are report
 
 ### Does a missing draft count as a bug?
 
+Playwright checks visible English buttons and status messages on the main page before and after editing. A new “Saved” message followed by missing text suggests a possible bug. A message already present before typing may describe an older version. DraftCrash also flags a stale tab that brings back an older draft. Controls such as “Save draft”, “Done” or “Save and create checkpoint” are clues about manual saving. Their presence alone cannot establish intent. The report stores categories, excluding the raw labels. The offline edit and stale-tab checks use a second edit, so the first edit’s save message cannot confirm the final edit.
+
 DraftCrash compares each loss with longer waits for the same action. When a later trial recovers, the report points out a possible save delay.
 
-On Playwright, the reopen check looks for a checked English option such as “Update the URL when the input changes”. If the original link loses every field and only the URL fragment changed, DraftCrash tries the updated link on the same origin in the same browser context. When all test values return, it records `updatedLinkRestored: true` and explains that recovery through the link appears intentional. The original trial still counts as lost. Reports omit both links and the text. A successful retry gives a clue about the design. It cannot establish every saving promise the app makes.
+On Playwright, the reopen check looks for a checked English option such as “Update the URL when the input changes”. If the original link loses every field and only the URL fragment changed, DraftCrash tries the updated link on the same origin in the same browser context. When all test values return, it records `updatedLinkRestored: true` and explains which link restored the edit. The original trial still counts as lost. Reports omit both links and the text. A successful retry gives a clue about the design. It cannot establish every saving promise the app makes.
 
-Add `"expectedRecovery": { "reload": true, "reopen": false }` to the audit JSON if your app promises to keep edits on refresh and clear them on reopening. Use only checks included in the run. Each rule applies to all delays for that check. Omit a rule when the design is unknown. The report explains the result alongside your expectation. A visible Saved indicator followed by missing text flags a possible bug even if clearing was expected. Recovery counts and CLI exit codes still measure how much text returned.
+Add `"expectedRecovery": { "reload": true, "reopen": false }` to the audit JSON if your app promises to keep edits on refresh and clear them on reopening. Use only checks included in the run. Each rule applies to all delays for that check. Omit a rule when the design is unknown. The report explains the result alongside your expectation. A newly visible Saved indicator followed by missing text flags a possible bug even if clearing was expected. Recovery counts and CLI exit codes still measure how much text returned.
 
 ## Choose a browser
 
@@ -101,6 +103,22 @@ The optional `saveFailure` check intercepts same-origin fetch and XHR writes (PO
 Choose a `settleMs` longer than your autosave debounce. If zero requests match, the result is unverified. The optional `savedSelector` should match only the successful state. DraftCrash samples its visibility immediately before reloading. A recovered local copy can pass even when the server rejected the save. JSON evidence contains the rejection count and, when configured, indicator visibility.
 
 ## Open-source editor results
+
+### What the automatic explanations found
+
+An Edge run on Windows covered 74 interruptions across 11 local apps, including four stale-tab checks. The runner recovered 38 edits. It flagged no possible bugs among the 36 losses. No recovery rules were supplied.
+
+| App | Recovered | Evidence from this run |
+| --- | --- | --- |
+| Node-RED | 0/6 | Done and Cancel were visible. The test left the dialog before choosing either. |
+| WordPress | 0/2 | Saved changed to Save draft after typing. The previous confirmation did not cover the new title. |
+| Jupyter Notebook | 0/2 | Save and create checkpoint was available. |
+| CyberChef | 2/6 | The updated link restored the input in a follow-up check. The original link opened blank. |
+| Notepad and Swagger Editor | 17/32 | All five interruption types recovered with a longer wait. |
+| Markdown Editor and JupyterLab | 0/7 | The automatic checks could not determine the saving policy. |
+| ZenPen, TiddlyWiki and VS Code | 19/19 | All tested edits returned. |
+
+Separate manual-save checks restored WordPress, Jupyter Notebook and JupyterLab edits. These controls are excluded from the counts. The app benchmarks below use different delays and scenarios. A loss by itself gives no verdict on the app’s design.
 
 DraftCrash ran five interruptions against unmodified local copies of two browser editors. Each row uses a fresh browser context per scenario and a 1,500 ms recovery window. These results came from headless Microsoft Edge on Windows.
 

@@ -141,6 +141,21 @@ export const scenarios = {
   },
 }
 
+function saveControls() {
+  const labels = new Set()
+  for (const element of document.querySelectorAll('button, [role="button"], jp-button, output, [role="status"], [aria-live="polite"]')) {
+    if (!element.getClientRects().length || getComputedStyle(element).visibility !== 'visible') continue
+    const label = element.getAttribute('aria-label') || element.innerText || ''
+    labels.add(label.trim().toLowerCase())
+  }
+  return {
+    saved: labels.has('saved') || labels.has('all changes saved') || labels.has('draft saved'),
+    saveDraft: labels.has('save draft'),
+    confirm: labels.has('done') && labels.has('cancel'),
+    checkpoint: [...labels].some(label => label.startsWith('save and create checkpoint')),
+  }
+}
+
 async function interceptSaves(page, path, evidence) {
   const origin = new URL(page.url()).origin
   await page.route(url => url.origin === origin && url.pathname === path, async route => {
@@ -257,6 +272,8 @@ export async function audit({
         const linkSetting = name === 'reopen' && await page.evaluate(() =>
           [...document.querySelectorAll('input[type=checkbox]:checked')].some(box =>
             [...box.labels].some(label => /^(?:update|sync) (?:the )?(?:url|link) when (?:the )?(?:input|text|draft|document|content)(?: or \w+)? changes[.]?$/i.test(label.textContent.trim()))))
+        const before = await page.evaluate(saveControls)
+        const savedBefore = failure && savedSelector && await page.locator(savedSelector).isVisible()
         if (failure) await interceptSaves(page, savePath, evidence)
         await writeDraft(page, fields)
         populated = true
@@ -267,8 +284,12 @@ export async function audit({
             results.push({ ...trial, status: 'unverified', evidence })
             continue
           }
-          if (savedSelector) evidence.savedVisible = await page.locator(savedSelector).isVisible()
+          if (savedSelector) {
+            evidence.savedVisible = await page.locator(savedSelector).isVisible()
+            if (savedBefore && evidence.savedVisible) evidence.alreadyVisible = true
+          }
         }
+        const after = await page.evaluate(saveControls)
         const updated = page.url()
         if (name === 'staleTab') {
           page = await staleTab(page, context, url, fields, settleMs, restoreMs, showEditor)
@@ -295,6 +316,12 @@ export async function audit({
             new URL(updated).origin === new URL(url).origin &&
             await linkRestoresDraft(page, updated, fields, restoreMs)) {
           result.updatedLinkRestored = true
+        }
+        if (['lost', 'partial'].includes(result.status) && name !== 'staleTab') {
+          if (name !== 'offlineEdit' && !before.saved && after.saved) result.saveClue = 'newConfirmation'
+          else if (before.saved && after.saveDraft && !after.saved) result.saveClue = 'saveRequested'
+          else if (after.confirm) result.saveClue = 'confirmationButtons'
+          else if (after.checkpoint) result.saveClue = 'checkpoint'
         }
         if (failure) result.evidence = evidence
         results.push(result)

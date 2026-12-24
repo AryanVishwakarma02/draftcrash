@@ -23,14 +23,20 @@ const escape = value => String(value).replace(/[&<>"']/g, character =>
 function explain(row, expected, results = []) {
   if (row.status === 'setup-error') return 'DraftCrash could not verify the starting draft. Check the editor setup.'
   if (row.status === 'unverified') return 'DraftCrash could not confirm what came back. Try this check again.'
+  if (row.fields?.some(field => field.previousVersion)) return 'Possible bug. After the older tab closed, an earlier version replaced the latest edit.'
+  if (row.saveClue === 'newConfirmation' || (row.evidence?.savedVisible && !row.evidence.alreadyVisible && row.status !== 'pass')) {
+    return 'Possible bug. A save confirmation appeared after editing, but some or all of the latest text was missing.'
+  }
   if (row.status === 'partial') return 'Some fields came back and others did not. Check the saving rules for each field.'
   if (row.status === 'pass') return expected === false
     ? 'The text came back even though you expected it to clear. Check the app’s clearing behavior.'
     : 'The latest test text came back in every field.'
-  if (row.evidence?.savedVisible) return 'Possible bug. The app showed “Saved”, but the latest text was missing.'
   if (expected === true) return 'Possible bug. You expected the app to keep the text, but the latest edit was missing.'
   if (expected === false) return 'Expected behavior under your rule. You said the app should clear this draft.'
-  if (row.updatedLinkRestored) return 'Likely by design. The app is set to update the link as you type. The original link lost the edit, but opening the updated link brought it back. Keep that link private.'
+  if (row.updatedLinkRestored) return 'Link recovery verified. The updated link brought the text back. Whether the original link should also restore it is unclear. Keep the updated link private.'
+  if (row.saveClue === 'saveRequested') return 'The app changed from “Saved” to “Save draft” when you typed. The earlier message covered the previous version. The new edit may still need saving.'
+  if (row.saveClue === 'confirmationButtons') return 'The editor offered Done and Cancel. DraftCrash left before choosing either. The app may require confirmation to keep this edit.'
+  if (row.saveClue === 'checkpoint') return 'The editor offered Save and Create Checkpoint. DraftCrash left before using it. Automatic recovery is uncertain.'
   const later = results.find(other => other.name === row.name && other.settleMs > row.settleMs && other.status === 'pass')
   if (later) return 'The edit was missing this time. It came back after waiting ' + later.settleMs + ' ms in another test. The app may need time to save.'
   return 'The latest text was missing. Does the app promise to keep edits through this interruption?'
@@ -45,6 +51,7 @@ export function saveFinding({ evidence, status, fields }) {
   if (!evidence) return ''
   if (!evidence.rejected) return 'No matching save request. Check the endpoint and autosave delay.'
   const summary = 'HTTP 503 returned for ' + evidence.rejected + ' save request(s).'
+  if (evidence.alreadyVisible) return summary + ' The save indicator was already visible before typing. It may refer to an earlier edit.'
   if (evidence.savedVisible && (status === 'lost' || fields?.some(field => field.status === 'lost'))) {
     return summary + ' The editor showed “Saved” before reload, but draft text was lost. Check the response status before confirming a save.'
   }

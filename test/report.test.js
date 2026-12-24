@@ -55,3 +55,10 @@ test('only compares recovery after the same interruption at a longer delay', () 
   assert.doesNotMatch(report.scenarios[0].explanation, /1500/)
   assert.match(report.scenarios[1].explanation, /1500 ms/)
 })
+
+test('an existing confirmation does not prove the latest edit was saved', () => {
+  const evidence = { savedVisible: true, rejected: 1, alreadyVisible: true }
+  const html = renderReport(buildReport([{ name: 'saveFailure', status: 'lost', evidence }]))
+  assert.match(html, /already visible/)
+  assert.doesNotMatch(html, /Possible bug|editor showed “Saved”/)
+})
