@@ -275,3 +275,10 @@ test('distinguishes a new save message from an old one and manual controls', asy
     assert.equal(scenario.explanation.includes('Possible bug'), clue === 'newConfirmation')
   }
 })
+
+test('rejects invalid recovery rules before opening an editor', async () => {
+  let opened = false
+  await assert.rejects(audit({ url: 'http://localhost', selector: '#draft', checks: ['reload'],
+    expectedRecovery: { reopen: true }, openDraft() { opened = true } }), /expectedRecovery/)
+  assert.equal(opened, false)
+})

@@ -1,3 +1,4 @@
+import { validateRules } from './report.js'
 import { chromium, firefox, webkit } from 'playwright'
 import { expect } from 'playwright/test'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -179,7 +180,7 @@ function fieldStatus(fields) {
 export async function audit({
   url, selector, selectors = [selector], frameSelector, settleMs: timing = 500, restoreMs = 1500,
   openDraft, showEditor, browser: engine = process.env.DRAFTCRASH_BROWSER ?? 'chromium',
-  savePath, savedSelector, checks = engine === 'safari' ? ['reload'] : Object.keys(scenarios), launchOptions = {},
+  expectedRecovery = {}, savePath, savedSelector, checks = engine === 'safari' ? ['reload'] : Object.keys(scenarios), launchOptions = {},
 }) {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) throw new Error('An HTTP(S) URL is required')
   if (frameSelector !== undefined && (typeof frameSelector !== 'string' || !frameSelector.trim())) {
@@ -200,6 +201,7 @@ export async function audit({
       checks.some(name => typeof name !== 'string' || (name !== 'saveFailure' && name !== 'staleTab' && !Object.hasOwn(scenarios, name)))) {
     throw new Error('checks must contain unique supported scenario names')
   }
+  validateRules(expectedRecovery, checks)
   if (checks.includes('saveFailure')) {
     if (typeof savePath !== 'string' || !savePath.startsWith('/') || savePath.startsWith('//') ||
         new URL(savePath, url).pathname !== savePath) {

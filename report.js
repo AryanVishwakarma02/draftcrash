@@ -1,8 +1,12 @@
-export function buildReport(results, browser = process.env.DRAFTCRASH_BROWSER ?? 'chromium', expectedRecovery = {}) {
+export function validateRules(expectedRecovery, checks) {
   if (!expectedRecovery || typeof expectedRecovery !== 'object' || Array.isArray(expectedRecovery) ||
-      Object.entries(expectedRecovery).some(([name, value]) => typeof value !== 'boolean' || !results.some(row => row.name === name))) {
+      Object.entries(expectedRecovery).some(([name, value]) => typeof value !== 'boolean' || !checks.includes(name))) {
     throw new Error('expectedRecovery must map selected check names to true or false')
   }
+}
+
+export function buildReport(results, browser = process.env.DRAFTCRASH_BROWSER ?? 'chromium', expectedRecovery = {}) {
+  validateRules(expectedRecovery, results.map(row => row.name))
   const totals = { pass: 0, lost: 0, partial: 0, unverified: 0, 'setup-error': 0 }
   for (const result of results) totals[result.status]++
   return {
