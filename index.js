@@ -20,7 +20,11 @@ async function readField(locator, field, options) {
     return locator.evaluate(element => (element.CodeMirror ?? element.env?.editor)?.getValue() ?? null, undefined, options)
   }
   if (field.editableRegion) return (await locator.innerText(options)).replaceAll('\u00a0', ' ')
-  return locator.inputValue(options)
+  return locator.evaluate(element => {
+    if (element instanceof HTMLTextAreaElement ||
+        (element instanceof HTMLInputElement && ['text', 'search'].includes(element.type))) return element.value
+    return null
+  }, undefined, options)
 }
 
 async function linkRestoresDraft(page, updated, fields, restoreMs) {
@@ -73,12 +77,10 @@ async function writeDraft(page, fields) {
 }
 
 async function expectDraft(locator, field, timeout) {
-  if (field.monaco || field.codeEditor) {
-    await expect.poll(() => readField(locator, field, { timeout }), { timeout }).toBe(field.token)
-  } else if (field.editableRegion) {
+  if (field.editableRegion) {
     await expect(locator).toHaveText(field.token, { useInnerText: true, timeout })
   } else {
-    await expect(locator).toHaveValue(field.token, { timeout })
+    await expect.poll(() => readField(locator, field, { timeout }), { timeout }).toBe(field.token)
   }
 }
 

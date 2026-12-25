@@ -387,3 +387,17 @@ test('rapid edits detect older saves completing last', async t => {
     }
   }
 })
+
+test('a password prompt replacing the editor is unverified', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  let visits = 0
+  const [row] = await audit({ url: url + '/healthy', selector: '#draft', launchOptions,
+    checks: ['reload'], settleMs: 0, restoreMs: 200, async showEditor(page) {
+      if (++visits === 2) await page.locator('#draft').evaluate(el => {
+        el.outerHTML = '<input id="draft" type="password">'
+      })
+    } })
+  assert.equal(row.status, 'unverified')
+})
