@@ -1,0 +1,45 @@
+import { readFile } from 'node:fs/promises'
+
+async function snapshot(path) {
+  const report = JSON.parse(await readFile(path, 'utf8'))
+  if (report.schemaVersion !== 1 || !['chromium', 'webkit', 'firefox', 'safari'].includes(report.browser) ||
+      !Number.isFinite(report.restoreMs) || report.restoreMs <= 0 ||
+      !Array.isArray(report.scenarios) || !report.scenarios.length || report.scenarios.length !== report.scenarioCount) {
+    throw new Error('Expected a CLI report with timing metadata')
+  }
+  const fields = new Map()
+  for (const row of report.scenarios) {
+    const delay = row.settleMs ?? report.settleMs
+    if (!/^[a-zA-Z]+$/.test(row.name) || !Number.isFinite(delay) || delay < 0 ||
+        !Array.isArray(row.fields) || !row.fields.length || !['pass', 'partial', 'lost'].includes(row.status)) {
+      throw new Error('Cannot compare incomplete trials')
+    }
+    for (const [i, field] of row.fields.entries()) {
+      const key = row.name + ' at ' + delay + ' ms, field ' + (i + 1)
+      if (fields.has(key) || field.field !== i + 1 || !['pass', 'lost'].includes(field.status)) {
+        throw new Error('Duplicate or incomplete field evidence')
+      }
+      fields.set(key, field.status)
+    }
+  }
+  return { browser: report.browser, restoreMs: report.restoreMs, fields }
+}
+
+try {
+  const baseline = await snapshot(process.argv[2])
+  const current = await snapshot(process.argv[3] ?? 'reports/draftcrash.json')
+  if (baseline.browser !== current.browser || baseline.restoreMs !== current.restoreMs ||
+      baseline.fields.size !== current.fields.size || [...baseline.fields.keys()].some(key => !current.fields.has(key))) {
+    throw new Error('Browser, timing, checks and fields must match the baseline')
+  }
+  for (const [key, status] of baseline.fields) {
+    if (status === 'pass' && current.fields.get(key) === 'lost') {
+      console.log('New loss:', key)
+      process.exitCode = 1
+    }
+  }
+  if (!process.exitCode) console.log('No new field losses.')
+} catch (error) {
+  console.error(error.message)
+  process.exitCode = 2
+}

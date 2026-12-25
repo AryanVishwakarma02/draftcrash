@@ -23,18 +23,26 @@ test('CLI writes real browser reports and returns appropriate exit codes', async
       const exit = await run(process.execPath, [cli], { cwd: folder }).then(() => 0, error => error.code)
       assert.equal(exit, expectedExit)
       const report = JSON.parse(await readFile(join(folder, 'reports/draftcrash.json'), 'utf8'))
+      await writeFile(join(folder, path + '.json'), JSON.stringify(report))
       assert.equal(report.browser, process.env.DRAFTCRASH_BROWSER ?? 'chromium')
       assert.equal(report.scenarios[0].status, status)
       const html = await readFile(join(folder, 'reports/draftcrash.html'), 'utf8')
       assert.match(html, /Scenario evidence/)
       assert.doesNotMatch(html, /DraftCrash test/)
     }
+    const compare = fileURLToPath(new URL('../compare.js', import.meta.url))
+    const check = (...paths) => run(process.execPath, [compare, ...paths], { cwd: folder })
+    await assert.rejects(check('healthy.json', 'broken.json'), error =>
+      error.code === 1 && error.stdout.includes('reload at 0 ms, field 1'))
+    await check('broken.json', 'healthy.json')
     const sweep = { url: url + '/healthy', selector: '#draft', checks: ['reload'],
       settleMs: [100, 0], launchOptions }
     await writeFile(join(folder, 'draftcrash.json'), JSON.stringify(sweep))
     await run(process.execPath, [cli], { cwd: folder })
     const comparison = JSON.parse(await readFile(join(folder, 'reports/draftcrash.json'), 'utf8'))
     assert.deepEqual(comparison.scenarios.map(row => row.settleMs), [100, 0])
+    await check('reports/draftcrash.json')
+    await assert.rejects(check('healthy.json'), { code: 2 })
     const comparisonHtml = await readFile(join(folder, 'reports/draftcrash.html'), 'utf8')
     assert.match(comparisonHtml, /2 of 2 trials recovered/)
     assert.match(comparisonHtml, /Recovery by delay[\s\S]*>0 ms<.*>100 ms</)

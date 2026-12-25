@@ -6,6 +6,7 @@
     "test": "node --test \"test/*.test.js\"",
     "demo": "node demo/run.js",
     "test:upstream": "node demo/upstream.js",
+    "compare": "node compare.js",
     "audit": "node cli.js"
   },
   "keywords": [],

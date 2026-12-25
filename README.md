@@ -33,6 +33,12 @@ Create draftcrash.json:
 
 Use "selectors": ["#draft", "#notes"] for a multi-field audit. Fields are reported by their 1-based index, and mixed recovery is marked partial. Optionally set "checks" to an array such as ["reload", "reopen"] to run only selected scenarios. Run npm run audit. The CLI saves a versioned JSON report in reports/draftcrash.json, with scenario outcomes and per-field evidence. Open reports/draftcrash.html for a filterable visual report that works offline. The command exits 1 if any scenario fails or cannot be verified and 2 for configuration or execution errors.
 
+### Compare against a baseline in CI
+
+Keep a reviewed copy of a CLI report outside the reports folder as `baseline.json`. After another audit, run `npm run compare -- baseline.json` or provide a second JSON path for the current report. Run comparison even if the audit returned 1. Stop on audit errors (exit 2) to avoid comparing an old report.
+
+The comparison exits 1 for newly missing fields, 0 for stable or improved recovery and 2 for incomplete or incompatible results. It matches browser engine, recovery window, check, delay and field number, even when trials are reordered. Keep the same target and selector order yourself. Reports omit those details for privacy. Older reports without timing metadata need a fresh run.
+
 ### Does a missing draft count as a bug?
 
 Playwright checks visible English buttons and status messages on the main page before and after editing. A new “Saved” message followed by missing text suggests a possible bug. A message already present before typing may describe an older version. DraftCrash also flags a stale tab that brings back an older draft. Controls such as “Save draft”, “Done” or “Save and create checkpoint” are clues about manual saving. Their presence alone cannot establish intent. The report stores categories, excluding the raw labels. The offline edit and stale-tab checks use a second edit, so the first edit’s save message cannot confirm the final edit.
@@ -250,9 +256,7 @@ The patch writes the current text to local storage on each input, warns on faile
 
 ## Development roadmap
 
-- Baseline snapshots
 - Delayed saves and out-of-order responses
 - Simultaneous edits
-- CI regression comparisons
 
 Initial prototype developed with AI assistance, tested against synthetic fixtures.
