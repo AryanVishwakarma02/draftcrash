@@ -41,7 +41,7 @@ The comparison exits 1 for newly missing fields, 0 for stable or improved recove
 
 ### Does a missing draft count as a bug?
 
-Playwright checks visible English buttons and status messages on the main page before and after editing. A new “Saved” message followed by missing text suggests a possible bug. A message already present before typing may describe an older version. DraftCrash also flags a stale tab that brings back an older draft. Controls such as “Save draft”, “Done” or “Save and create checkpoint” are clues about manual saving. Their presence alone cannot establish intent. The report stores categories, excluding the raw labels. The offline edit and stale-tab checks use a second edit, so the first edit’s save message cannot confirm the final edit.
+Playwright and native Safari check visible English buttons and status messages on the main page before and after editing. A new “Saved” message followed by missing text suggests a possible bug. A message already present before typing may describe an older version. DraftCrash also flags a stale tab that brings back an older draft. Controls such as “Save draft”, “Done” or “Save and create checkpoint” are clues about manual saving. Their presence alone cannot establish intent. The report stores categories, excluding the raw labels. The offline edit and stale-tab checks use a second edit, so the first edit’s save message cannot confirm the final edit.
 
 DraftCrash compares each loss with longer waits for the same action. When a later trial recovers, the report points out a possible save delay.
 

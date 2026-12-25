@@ -1,3 +1,4 @@
+import { saveControls, recordSaveClue } from './controls.js'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Builder, By, until } from 'selenium-webdriver'
@@ -32,10 +33,12 @@ export async function safariTrials(options, runs) {
 export async function webdriverTrial(driver, { url, selectors, frameSelector, name, settleMs, restoreMs, showEditor }) {
   const tokens = selectors.map(() => 'DraftCrash test ' + randomUUID())
   let populated = false
+  let before
   async function enterDocument() {
     const status = await driver.executeScript("return performance.getEntriesByType('navigation')[0]?.responseStatus")
     if (status && (status < 200 || status >= 300)) throw new Error('Document failed to load')
     await showEditor?.(driver)
+    if (!populated) before = await driver.executeScript(saveControls)
     if (frameSelector) {
       const frames = await driver.wait(until.elementsLocated(By.css(frameSelector)), restoreMs)
       if (frames.length !== 1) throw new Error('Expected one frame')
@@ -84,6 +87,7 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
     populated = true
     await delay(settleMs)
     await driver.switchTo().defaultContent()
+    const after = await driver.executeScript(saveControls)
     if (name === 'reopen') {
       const original = await driver.getWindowHandle()
       await driver.switchTo().newWindow('tab')
@@ -102,7 +106,9 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
     while (true) {
       const statuses = await snapshot(false)
       if (statuses.every(status => status === 'pass') || Date.now() >= deadline) {
-        return { fields: statuses.map((status, i) => ({ field: i + 1, status: status ?? 'unverified' })) }
+        const result = { fields: statuses.map((status, i) => ({ field: i + 1, status: status ?? 'unverified' })) }
+        if (statuses.every(Boolean) && statuses.includes('lost')) recordSaveClue(result, before, after)
+        return result
       }
       await delay(50)
     }

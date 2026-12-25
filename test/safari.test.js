@@ -34,6 +34,19 @@ if (process.env.DRAFTCRASH_SAFARI === '1') {
     }
   })
 
+  test('Safari detects a misleading save confirmation', async t => {
+    const { server, url } = await startDemo()
+    t.after(() => server.close())
+    const [row] = await audit({ url: url + '/broken', browser: 'safari', selector: '#draft',
+      restoreMs: 2500, async showEditor(driver) {
+        await driver.executeScript(function () {
+          document.querySelector('#draft').oninput = () => { document.querySelector('#state').textContent = 'Saved' }
+        })
+      } })
+    assert.equal(row.status, 'lost')
+    assert.equal(row.saveClue, 'newConfirmation')
+  })
+
   test('Safari matches Monaco models by URI and waits for asynchronous writes', async t => {
     const { server, url } = await startDemo()
     t.after(() => server.close())
