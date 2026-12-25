@@ -82,16 +82,20 @@ async function expectDraft(locator, field, timeout) {
   }
 }
 
+function nextEdit(fields) {
+  for (const field of fields) {
+    field.previous = field.token
+    field.token = 'DraftCrash newer edit ' + randomUUID()
+  }
+}
+
 async function sharedTabs(page, context, url, fields, settleMs, restoreMs, showEditor, simultaneous) {
   const newer = await context.newPage()
   requireSuccessfulNavigation(await newer.goto(url))
   await showEditor?.(newer)
   // Verify the tabs share the same draft before testing overwrite behavior.
   await Promise.all(fields.map(field => expectDraft(field.locate(newer), field, restoreMs)))
-  for (const field of fields) {
-    field.previous = field.token
-    field.token = 'DraftCrash newer edit ' + randomUUID()
-  }
+  nextEdit(fields)
   if (simultaneous) {
     await Promise.all([writeDraft(page, [fields[0]]), writeDraft(newer, [fields[1]])])
     await newer.waitForTimeout(settleMs)
@@ -125,10 +129,7 @@ export const scenarios = {
   offlineEdit: async (page, context, _url, fields, settleMs) => {
     await context.setOffline(true)
     try {
-      for (const field of fields) {
-        field.previous = field.token
-        field.token = 'DraftCrash offline edit ' + randomUUID()
-      }
+      nextEdit(fields)
       await writeDraft(page, fields)
       await page.waitForTimeout(settleMs)
     } finally {
@@ -194,7 +195,7 @@ export async function audit({
   }
   if (!Number.isFinite(restoreMs) || restoreMs < 1 || restoreMs > 30000) throw new Error('Invalid restoreMs')
   if (!Array.isArray(checks) || !checks.length || new Set(checks).size !== checks.length ||
-      checks.some(name => typeof name !== 'string' || (!['saveFailure', 'sessionExpired', 'staleTab', 'simultaneousEdits'].includes(name) && !Object.hasOwn(scenarios, name)))) {
+      checks.some(name => typeof name !== 'string' || (!['saveFailure', 'sessionExpired', 'staleTab', 'simultaneousEdits', 'rapidEdits'].includes(name) && !Object.hasOwn(scenarios, name)))) {
     throw new Error('checks must contain unique supported scenario names')
   }
   if (checks.includes('simultaneousEdits') && selectors.length !== 2) {
@@ -236,7 +237,7 @@ export async function audit({
     for (const { name, settleMs } of runs) {
       const trial = Array.isArray(timing) ? { name, settleMs } : { name }
       const failure = name === 'saveFailure' || name === 'sessionExpired'
-      const interrupt = failure ? scenarios.reload : scenarios[name]
+      const interrupt = failure || name === 'rapidEdits' ? scenarios.reload : scenarios[name]
       const evidence = failure ? { rejected: 0 } : null
       const profile = name === 'restart' ? await mkdtemp(join(tmpdir(), 'draftcrash-profile-')) : null
       let context
@@ -282,6 +283,10 @@ export async function audit({
         const savedBefore = failure && savedSelector && await page.locator(savedSelector).isVisible()
         const stopIntercepting = failure && await interceptSaves(page, savePath, evidence, name === 'sessionExpired')
         await writeDraft(page, fields)
+        if (name === 'rapidEdits') {
+          nextEdit(fields)
+          await writeDraft(page, fields)
+        }
         populated = true
         await page.waitForTimeout(settleMs)
         if (failure) {
@@ -323,7 +328,7 @@ export async function audit({
             await linkRestoresDraft(page, updated, fields, restoreMs)) {
           result.updatedLinkRestored = true
         }
-        if (['lost', 'partial'].includes(result.status) && !['staleTab', 'simultaneousEdits'].includes(name)) {
+        if (['lost', 'partial'].includes(result.status) && !['staleTab', 'simultaneousEdits', 'rapidEdits'].includes(name)) {
           recordSaveClue(result, before, after)
         }
         if (failure) result.evidence = evidence

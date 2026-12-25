@@ -258,8 +258,8 @@ With the same four delays and five interruptions, the patched copy recovered **2
 
 The patch writes the current text to local storage on each input, warns on failed writes and removes the pending timer that could recreate a draft after a manual save. Synchronous writes may affect typing latency for large documents.
 
-## Development roadmap
+## Can a slower save overwrite a newer edit?
 
-- Delayed saves and out-of-order responses
+Include `rapidEdits` in `checks` to write two different versions back to back, wait `settleMs` after the second and refresh. A return to the first version flags a possible bug. The check exercises normal app timing. It cannot prove which request finished first. The synthetic regression test holds the first save response until the second edit arrives and checks both completion orders.
 
 Initial prototype developed with AI assistance, tested against synthetic fixtures.

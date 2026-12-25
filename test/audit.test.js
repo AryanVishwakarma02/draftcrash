@@ -358,3 +358,32 @@ test('an old parent confirmation cannot mask a new frame confirmation', async t 
   assert.equal(row.status, 'lost')
   assert.equal(row.saveClue, 'newConfirmation')
 })
+
+test('rapid edits detect older saves completing last', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  for (const reversed of [false, true]) {
+    const [row] = await audit({ url: url + '/broken', selector: '#draft', checks: ['rapidEdits'],
+      launchOptions, settleMs: 250, restoreMs: 300, async showEditor(page) {
+        await page.evaluate(reversed => {
+          const field = document.querySelector('#draft')
+          field.value = localStorage.getItem('draft') || ''
+          const pending = []
+          field.oninput = () => {
+            const text = field.value
+            pending.push(() => localStorage.setItem('draft', text))
+            if (pending.length === 2) {
+              if (reversed) pending.reverse()
+              pending.forEach(save => save())
+            }
+          }
+        }, reversed)
+      } })
+    assert.equal(row.status, reversed ? 'lost' : 'pass')
+    if (reversed) {
+      assert.equal(row.fields[0].previousVersion, true)
+      assert.match(buildReport([row]).scenarios[0].explanation, /first edit/)
+    }
+  }
+})

@@ -27,6 +27,9 @@ const escape = value => String(value).replace(/[&<>"']/g, character =>
 function explain(row, expected, results = []) {
   if (row.status === 'setup-error') return 'DraftCrash could not verify the starting draft. Check the editor setup.'
   if (row.status === 'unverified') return 'DraftCrash could not confirm what came back. Try this check again.'
+  if (row.name === 'rapidEdits' && row.fields?.some(field => field.previousVersion)) {
+    return 'Possible bug. The first edit came back instead of the second. Check whether a slow save overwrote the latest change.'
+  }
   if (row.name === 'staleTab' && row.fields?.some(field => field.previousVersion)) return 'Possible bug. After the older tab closed, an earlier version replaced the latest edit.'
   if (row.saveClue === 'newConfirmation' || (row.evidence?.savedVisible && !row.evidence.alreadyVisible && row.status !== 'pass')) {
     return 'Possible bug. A save confirmation appeared after editing, but some or all of the latest text was missing.'
@@ -53,7 +56,7 @@ function explain(row, expected, results = []) {
   return 'The latest text was missing. Does the app promise to keep edits through this interruption?'
 }
 
-const actions = { simultaneousEdits: 'Edit different fields in two tabs', sessionExpired: 'Session expires while saving', reload: 'Refresh the page', reopen: 'Close the tab and open the original link', offlineEdit: 'Edit offline, reconnect and refresh' }
+const actions = { rapidEdits: 'Edit twice and refresh', simultaneousEdits: 'Edit different fields in two tabs', sessionExpired: 'Session expires while saving', reload: 'Refresh the page', reopen: 'Close the tab and open the original link', offlineEdit: 'Edit offline, reconnect and refresh' }
 const action = name => escape(Object.hasOwn(actions, name) ? actions[name] : name)
 
 const labels = { pass: 'Recovered', lost: 'Lost', partial: 'Partial', unverified: 'Unverified', 'setup-error': 'Setup error' }
