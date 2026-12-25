@@ -282,3 +282,20 @@ test('rejects invalid recovery rules before opening an editor', async () => {
     expectedRecovery: { reopen: true }, openDraft() { opened = true } }), /expectedRecovery/)
   assert.equal(opened, false)
 })
+
+test('save failure preserves caller routes during recovery', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  let reloads = 0
+  const [result] = await audit({ url: url + '/fallback', selector: '#draft', checks: ['saveFailure'],
+    launchOptions, savePath: '/api/draft', async openDraft(page, target) {
+      await page.route(target, route => {
+        reloads++
+        return route.continue()
+      })
+      return page.goto(target)
+    } })
+  assert.equal(result.status, 'pass')
+  assert.equal(reloads, 2)
+})

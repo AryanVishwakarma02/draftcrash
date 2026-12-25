@@ -159,15 +159,17 @@ function saveControls() {
 
 async function interceptSaves(page, path, evidence) {
   const origin = new URL(page.url()).origin
-  await page.route(url => url.origin === origin && url.pathname === path, async route => {
+  const matches = url => url.origin === origin && url.pathname === path
+  await page.route(matches, async route => {
     const request = route.request()
     if (!['fetch', 'xhr'].includes(request.resourceType()) ||
         !['POST', 'PUT', 'PATCH'].includes(request.method())) {
-      return route.continue()
+      return route.fallback()
     }
     await route.fulfill({ status: 503, json: { error: 'Autosave unavailable' } })
     evidence.rejected++
   })
+  return () => page.unroute(matches)
 }
 
 function fieldStatus(fields) {
@@ -276,12 +278,12 @@ export async function audit({
             [...box.labels].some(label => /^(?:update|sync) (?:the )?(?:url|link) when (?:the )?(?:input|text|draft|document|content)(?: or \w+)? changes[.]?$/i.test(label.textContent.trim()))))
         const before = await page.evaluate(saveControls)
         const savedBefore = failure && savedSelector && await page.locator(savedSelector).isVisible()
-        if (failure) await interceptSaves(page, savePath, evidence)
+        const stopIntercepting = failure && await interceptSaves(page, savePath, evidence)
         await writeDraft(page, fields)
         populated = true
         await page.waitForTimeout(settleMs)
         if (failure) {
-          await page.unrouteAll({ behavior: 'wait' })
+          await stopIntercepting()
           if (!evidence.rejected) {
             results.push({ ...trial, status: 'unverified', evidence })
             continue
