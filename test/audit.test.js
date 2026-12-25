@@ -324,3 +324,22 @@ test('expired session rejects writes with 401 and checks local recovery', async 
   }
   await assert.rejects(audit({ ...config, url, savePath: undefined }), /exact savePath/)
 })
+
+test('concurrent edits expose whole-form overwrites across tabs', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  const config = { url: url + '/healthy', selectors: ['#draft', '#notes'], launchOptions,
+    checks: ['simultaneousEdits'], settleMs: 100, restoreMs: 500 }
+  await assert.rejects(audit({ ...config, selectors: ['#draft'] }), /exactly two/)
+  const [healthy] = await audit(config)
+  assert.equal(healthy.status, 'pass')
+  const [race] = await audit({ ...config, async showEditor(page) {
+    await page.evaluate(() => document.addEventListener('input', () => {
+      for (const id of ['draft', 'notes']) localStorage.setItem(id, document.getElementById(id).value)
+    }))
+  } })
+  assert.equal(race.status, 'partial')
+  assert.equal(race.fields.filter(field => field.previousVersion).length, 1)
+  assert.match(buildReport([race]).scenarios[0].explanation, /Two tabs/)
+})

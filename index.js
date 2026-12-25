@@ -81,7 +81,7 @@ async function expectDraft(locator, field, timeout) {
   }
 }
 
-async function staleTab(page, context, url, fields, settleMs, restoreMs, showEditor) {
+async function sharedTabs(page, context, url, fields, settleMs, restoreMs, showEditor, simultaneous) {
   const newer = await context.newPage()
   requireSuccessfulNavigation(await newer.goto(url))
   await showEditor?.(newer)
@@ -91,10 +91,15 @@ async function staleTab(page, context, url, fields, settleMs, restoreMs, showEdi
     field.previous = field.token
     field.token = 'DraftCrash newer edit ' + randomUUID()
   }
-  await writeDraft(newer, fields)
-  await newer.waitForTimeout(settleMs)
-  await page.goto('about:blank')
-  await page.close()
+  if (simultaneous) {
+    await Promise.all([writeDraft(page, [fields[0]]), writeDraft(newer, [fields[1]])])
+    await newer.waitForTimeout(settleMs)
+  } else {
+    await writeDraft(newer, fields)
+    await newer.waitForTimeout(settleMs)
+    await page.goto('about:blank')
+    await page.close()
+  }
   // Reloading the newer tab could save its text again and mask an overwrite.
   const reader = await context.newPage()
   requireSuccessfulNavigation(await reader.goto(url))
@@ -203,8 +208,11 @@ export async function audit({
   }
   if (!Number.isFinite(restoreMs) || restoreMs < 1 || restoreMs > 30000) throw new Error('Invalid restoreMs')
   if (!Array.isArray(checks) || !checks.length || new Set(checks).size !== checks.length ||
-      checks.some(name => typeof name !== 'string' || (!['saveFailure', 'sessionExpired', 'staleTab'].includes(name) && !Object.hasOwn(scenarios, name)))) {
+      checks.some(name => typeof name !== 'string' || (!['saveFailure', 'sessionExpired', 'staleTab', 'simultaneousEdits'].includes(name) && !Object.hasOwn(scenarios, name)))) {
     throw new Error('checks must contain unique supported scenario names')
+  }
+  if (checks.includes('simultaneousEdits') && selectors.length !== 2) {
+    throw new Error('simultaneousEdits requires exactly two fields')
   }
   validateRules(expectedRecovery, checks)
   if (checks.includes('saveFailure') || checks.includes('sessionExpired')) {
@@ -298,8 +306,8 @@ export async function audit({
         }
         const after = await page.evaluate(saveControls)
         const updated = page.url()
-        if (name === 'staleTab') {
-          page = await staleTab(page, context, url, fields, settleMs, restoreMs, showEditor)
+        if (name === 'staleTab' || name === 'simultaneousEdits') {
+          page = await sharedTabs(page, context, url, fields, settleMs, restoreMs, showEditor, name === 'simultaneousEdits')
         } else {
           page = (await interrupt(page, context, url, fields, settleMs, openProfile)) ?? page
         }
@@ -324,7 +332,7 @@ export async function audit({
             await linkRestoresDraft(page, updated, fields, restoreMs)) {
           result.updatedLinkRestored = true
         }
-        if (['lost', 'partial'].includes(result.status) && name !== 'staleTab') {
+        if (['lost', 'partial'].includes(result.status) && !['staleTab', 'simultaneousEdits'].includes(name)) {
           if (name !== 'offlineEdit' && !before.saved && after.saved) result.saveClue = 'newConfirmation'
           else if (before.saved && after.saveDraft && !after.saved) result.saveClue = 'saveRequested'
           else if (after.confirm) result.saveClue = 'confirmationButtons'

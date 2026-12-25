@@ -87,6 +87,10 @@ Set `"checks": ["reload", "staleTab"]` to compare ordinary recovery with an olde
 
 If the original text returns, the report marks that field as lost with `previousVersion: true`. A blank or different value counts as loss without that flag. When the two tabs cannot establish a shared draft, the result is unverified. See `reports/demo-stale-tab.html` after running the demo.
 
+### Concurrent edits
+
+Select exactly two fields and include `simultaneousEdits` in `checks`. After verifying both tabs share the initial draft, DraftCrash edits a different field in each tab concurrently. A third tab checks both edits while the writers remain open. An earlier value can indicate that one tab saved a whole form over the other tab’s change. This tests two tabs in one browser session.
+
 ## Does “Saved” mean the draft is safe?
 
 Run `npm run demo` and open `reports/demo-false-saved.html`. The same editor recovers after a normal reload. When its save fails, it still displays “Saved” and loses the edit.
@@ -257,6 +261,5 @@ The patch writes the current text to local storage on each input, warns on faile
 ## Development roadmap
 
 - Delayed saves and out-of-order responses
-- Simultaneous edits
 
 Initial prototype developed with AI assistance, tested against synthetic fixtures.
