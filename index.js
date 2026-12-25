@@ -120,6 +120,7 @@ export const scenarios = {
     await context.setOffline(true)
     try {
       for (const field of fields) {
+        field.previous = field.token
         field.token = 'DraftCrash offline edit ' + randomUUID()
       }
       await writeDraft(page, fields)

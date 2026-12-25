@@ -104,6 +104,10 @@ test('finds stale drafts when offline edits are discarded', async () => {
     const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
     const results = await audit({ url: url + '/online-only', selector: '#draft',
       checks: ['reload', 'offlineEdit'], settleMs: 0, restoreMs: 100, launchOptions })
+    assert.equal(results[1].fields[0].previousVersion, true)
+    const message = buildReport(results).scenarios[1].explanation
+    assert.match(message, /earlier online version/)
+    assert.doesNotMatch(message, /older tab|Possible bug/)
     assert.deepEqual(results.map(result => result.status), ['pass', 'lost'])
   } finally {
     server.close()

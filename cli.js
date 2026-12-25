@@ -13,9 +13,9 @@ try {
   await writeFile('reports/draftcrash.html', renderReport(report))
   console.table(results.map(({ name, settleMs, status }) =>
     settleMs === undefined ? { name, status } : { name, settleMs, status }))
-  for (const result of results) {
+  for (const result of report.scenarios) {
     if (result.fields?.some(field => field.previousVersion)) {
-      console.log('An older draft returned after the first tab left the editor.')
+      console.log(result.explanation)
     }
     if (result.evidence) {
       const prefix = result.settleMs === undefined ? '' : result.settleMs + ' ms · '

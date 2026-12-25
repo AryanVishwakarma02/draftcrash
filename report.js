@@ -27,9 +27,13 @@ const escape = value => String(value).replace(/[&<>"']/g, character =>
 function explain(row, expected, results = []) {
   if (row.status === 'setup-error') return 'DraftCrash could not verify the starting draft. Check the editor setup.'
   if (row.status === 'unverified') return 'DraftCrash could not confirm what came back. Try this check again.'
-  if (row.fields?.some(field => field.previousVersion)) return 'Possible bug. After the older tab closed, an earlier version replaced the latest edit.'
+  if (row.name === 'staleTab' && row.fields?.some(field => field.previousVersion)) return 'Possible bug. After the older tab closed, an earlier version replaced the latest edit.'
   if (row.saveClue === 'newConfirmation' || (row.evidence?.savedVisible && !row.evidence.alreadyVisible && row.status !== 'pass')) {
     return 'Possible bug. A save confirmation appeared after editing, but some or all of the latest text was missing.'
+  }
+  if (row.name === 'offlineEdit' && row.fields?.some(field => field.previousVersion)) {
+    const detail = 'An earlier online version came back without the offline change.'
+    return expected === true ? 'Possible bug. ' + detail : detail
   }
   if (row.status === 'partial') return 'Some fields came back and others did not. Check the saving rules for each field.'
   if (row.status === 'pass') return expected === false

@@ -74,7 +74,7 @@ Each check starts with a fresh browser context. You can specify up to ten distin
 | `reload` | Refreshes the current tab. |
 | `reopen` | Closes the tab and opens the same URL in a new tab. |
 | `restart` | Closes the browser cleanly, launches a new process with the same temporary profile and reopens the editor. |
-| `offlineEdit` | Changes the draft offline, reconnects and reloads. |
+| `offlineEdit` | Changes the draft offline, reconnects and reloads. Flags fields that reverted to the last online version. |
 | `offlineReload` | Attempts an offline reload and checks recovery after reconnecting. |
 
 The restart check removes its temporary profile after each run. It tests a normal browser shutdown. Abrupt process termination and power loss are outside this check.
