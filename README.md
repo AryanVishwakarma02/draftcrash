@@ -100,6 +100,8 @@ To test your own editor, put the following in `draftcrash.json` and run `npm run
 
 The optional `saveFailure` check intercepts same-origin fetch and XHR writes (POST, PUT or PATCH) to the exact path, ignoring query strings. It returns HTTP 503 during editing. Use a dedicated draft endpoint in a disposable test environment. Other requests, including retries after the observation window, can reach the server.
 
+Use `sessionExpired` in place of `saveFailure` to simulate HTTP 401 on the same writes. This checks whether a local draft survives an expired login response. Cookies stay intact and DraftCrash never signs in. A redirect that hides the editor can leave recovery unverified.
+
 Choose a `settleMs` longer than your autosave debounce. If zero requests match, the result is unverified. The optional `savedSelector` should match only the successful state. DraftCrash samples its visibility immediately before reloading. A recovered local copy can pass even when the server rejected the save. JSON evidence contains the rejection count and, when configured, indicator visibility.
 
 ## Open-source editor results
@@ -250,7 +252,7 @@ The patch writes the current text to local storage on each input, warns on faile
 
 - Baseline snapshots
 - Delayed saves and out-of-order responses
-- Session expiration and simultaneous edits
+- Simultaneous edits
 - CI regression comparisons
 
 Initial prototype developed with AI assistance, tested against synthetic fixtures.

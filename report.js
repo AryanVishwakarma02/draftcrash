@@ -46,15 +46,15 @@ function explain(row, expected, results = []) {
   return 'The latest text was missing. Does the app promise to keep edits through this interruption?'
 }
 
-const actions = { reload: 'Refresh the page', reopen: 'Close the tab and open the original link', offlineEdit: 'Edit offline, reconnect and refresh' }
+const actions = { sessionExpired: 'Session expires while saving', reload: 'Refresh the page', reopen: 'Close the tab and open the original link', offlineEdit: 'Edit offline, reconnect and refresh' }
 const action = name => escape(Object.hasOwn(actions, name) ? actions[name] : name)
 
 const labels = { pass: 'Recovered', lost: 'Lost', partial: 'Partial', unverified: 'Unverified', 'setup-error': 'Setup error' }
 
-export function saveFinding({ evidence, status, fields }) {
+export function saveFinding({ name, evidence, status, fields }) {
   if (!evidence) return ''
   if (!evidence.rejected) return 'No matching save request. Check the endpoint and autosave delay.'
-  const summary = 'HTTP 503 returned for ' + evidence.rejected + ' save request(s).'
+  const summary = (name === 'sessionExpired' ? 'HTTP 401' : 'HTTP 503') + ' returned for ' + evidence.rejected + ' save request(s).'
   if (evidence.alreadyVisible) return summary + ' The save indicator was already visible before typing. It may refer to an earlier edit.'
   if (evidence.savedVisible && (status === 'lost' || fields?.some(field => field.status === 'lost'))) {
     return summary + ' The editor showed “Saved” before reload, but draft text was lost. Check the response status before confirming a save.'

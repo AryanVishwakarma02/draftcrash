@@ -157,7 +157,7 @@ function saveControls() {
   }
 }
 
-async function interceptSaves(page, path, evidence) {
+async function interceptSaves(page, path, evidence, expired) {
   const origin = new URL(page.url()).origin
   const matches = url => url.origin === origin && url.pathname === path
   await page.route(matches, async route => {
@@ -166,7 +166,9 @@ async function interceptSaves(page, path, evidence) {
         !['POST', 'PUT', 'PATCH'].includes(request.method())) {
       return route.fallback()
     }
-    await route.fulfill({ status: 503, json: { error: 'Autosave unavailable' } })
+    await route.fulfill(expired
+      ? { status: 401, json: { error: 'Session expired' } }
+      : { status: 503, json: { error: 'Autosave unavailable' } })
     evidence.rejected++
   })
   return () => page.unroute(matches)
@@ -200,14 +202,14 @@ export async function audit({
   }
   if (!Number.isFinite(restoreMs) || restoreMs < 1 || restoreMs > 30000) throw new Error('Invalid restoreMs')
   if (!Array.isArray(checks) || !checks.length || new Set(checks).size !== checks.length ||
-      checks.some(name => typeof name !== 'string' || (name !== 'saveFailure' && name !== 'staleTab' && !Object.hasOwn(scenarios, name)))) {
+      checks.some(name => typeof name !== 'string' || (!['saveFailure', 'sessionExpired', 'staleTab'].includes(name) && !Object.hasOwn(scenarios, name)))) {
     throw new Error('checks must contain unique supported scenario names')
   }
   validateRules(expectedRecovery, checks)
-  if (checks.includes('saveFailure')) {
+  if (checks.includes('saveFailure') || checks.includes('sessionExpired')) {
     if (typeof savePath !== 'string' || !savePath.startsWith('/') || savePath.startsWith('//') ||
         new URL(savePath, url).pathname !== savePath) {
-      throw new Error('saveFailure requires an exact savePath such as /api/draft')
+      throw new Error('Save interruption requires an exact savePath such as /api/draft')
     }
     if (savedSelector !== undefined && (typeof savedSelector !== 'string' || !savedSelector.trim())) {
       throw new Error('savedSelector must identify the visible saved state')
@@ -238,7 +240,7 @@ export async function audit({
     const results = []
     for (const { name, settleMs } of runs) {
       const trial = Array.isArray(timing) ? { name, settleMs } : { name }
-      const failure = name === 'saveFailure'
+      const failure = name === 'saveFailure' || name === 'sessionExpired'
       const interrupt = failure ? scenarios.reload : scenarios[name]
       const evidence = failure ? { rejected: 0 } : null
       const profile = name === 'restart' ? await mkdtemp(join(tmpdir(), 'draftcrash-profile-')) : null
@@ -278,7 +280,7 @@ export async function audit({
             [...box.labels].some(label => /^(?:update|sync) (?:the )?(?:url|link) when (?:the )?(?:input|text|draft|document|content)(?: or \w+)? changes[.]?$/i.test(label.textContent.trim()))))
         const before = await page.evaluate(saveControls)
         const savedBefore = failure && savedSelector && await page.locator(savedSelector).isVisible()
-        const stopIntercepting = failure && await interceptSaves(page, savePath, evidence)
+        const stopIntercepting = failure && await interceptSaves(page, savePath, evidence, name === 'sessionExpired')
         await writeDraft(page, fields)
         populated = true
         await page.waitForTimeout(settleMs)

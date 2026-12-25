@@ -299,3 +299,24 @@ test('save failure preserves caller routes during recovery', async t => {
   assert.equal(result.status, 'pass')
   assert.equal(reloads, 2)
 })
+
+test('expired session rejects writes with 401 and checks local recovery', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  const config = { selector: '#draft', checks: ['sessionExpired'], savePath: '/api/draft',
+    launchOptions, restoreMs: 250, savedSelector: '#state:text-is("Saved")' }
+  for (const [path, expected] of [['fallback', 'pass'], ['false-saved', 'lost']]) {
+    const statuses = []
+    const [row] = await audit({ ...config, url: url + '/' + path, async openDraft(page, target) {
+      page.on('response', response => {
+        if (response.url().endsWith('/api/draft')) statuses.push(response.status())
+      })
+      return page.goto(target)
+    } })
+    assert.deepEqual(statuses, [401])
+    assert.equal(row.status, expected)
+    assert.match(renderReport(buildReport([row])), /HTTP 401 returned/)
+  }
+  await assert.rejects(audit({ ...config, url, savePath: undefined }), /exact savePath/)
+})
