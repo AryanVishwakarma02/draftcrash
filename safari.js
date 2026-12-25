@@ -38,11 +38,12 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
     const status = await driver.executeScript("return performance.getEntriesByType('navigation')[0]?.responseStatus")
     if (status && (status < 200 || status >= 300)) throw new Error('Document failed to load')
     await showEditor?.(driver)
-    if (!populated) before = await driver.executeScript(saveControls)
+    if (!populated) before = [await driver.executeScript(saveControls)]
     if (frameSelector) {
       const frames = await driver.wait(until.elementsLocated(By.css(frameSelector)), restoreMs)
       if (frames.length !== 1) throw new Error('Expected one frame')
       await driver.switchTo().frame(frames[0])
+      if (!populated) before.push(await driver.executeScript(saveControls))
     }
   }
   // Resolve again on every poll because editors may replace their DOM during hydration.
@@ -86,8 +87,9 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
     await driver.wait(async () => (await snapshot(false)).every(status => status === 'pass'), restoreMs)
     populated = true
     await delay(settleMs)
+    const after = frameSelector ? [await driver.executeScript(saveControls)] : []
     await driver.switchTo().defaultContent()
-    const after = await driver.executeScript(saveControls)
+    after.unshift(await driver.executeScript(saveControls))
     if (name === 'reopen') {
       const original = await driver.getWindowHandle()
       await driver.switchTo().newWindow('tab')

@@ -343,3 +343,18 @@ test('concurrent edits expose whole-form overwrites across tabs', async t => {
   assert.equal(race.fields.filter(field => field.previousVersion).length, 1)
   assert.match(buildReport([race]).scenarios[0].explanation, /Two tabs/)
 })
+
+test('an old parent confirmation cannot mask a new frame confirmation', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  const [row] = await audit({ url: url + '/framed', frameSelector: 'iframe', selector: '#draft',
+    launchOptions, checks: ['reload'], settleMs: 0, restoreMs: 300, async showEditor(page) {
+      await page.locator('#state').evaluate(el => { el.textContent = 'Saved' })
+      await page.frameLocator('iframe').locator('#draft').evaluate(el => {
+        el.oninput = () => { document.querySelector('#state').textContent = 'Saved' }
+      })
+    } })
+  assert.equal(row.status, 'lost')
+  assert.equal(row.saveClue, 'newConfirmation')
+})

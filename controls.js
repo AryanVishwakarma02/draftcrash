@@ -14,8 +14,8 @@ export function saveControls() {
 }
 
 export function recordSaveClue(result, before, after) {
-  if (result.name !== 'offlineEdit' && !before.saved && after.saved) result.saveClue = 'newConfirmation'
-  else if (before.saved && after.saveDraft && !after.saved) result.saveClue = 'saveRequested'
-  else if (after.confirm) result.saveClue = 'confirmationButtons'
-  else if (after.checkpoint) result.saveClue = 'checkpoint'
+  if (result.name !== 'offlineEdit' && after.some((state, i) => !before[i].saved && state.saved)) result.saveClue = 'newConfirmation'
+  else if (after.some((state, i) => before[i].saved && state.saveDraft && !state.saved)) result.saveClue = 'saveRequested'
+  else if (after.some(state => state.confirm)) result.saveClue = 'confirmationButtons'
+  else if (after.some(state => state.checkpoint)) result.saveClue = 'checkpoint'
 }

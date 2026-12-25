@@ -273,7 +273,12 @@ export async function audit({
         const linkSetting = name === 'reopen' && await page.evaluate(() =>
           [...document.querySelectorAll('input[type=checkbox]:checked')].some(box =>
             [...box.labels].some(label => /^(?:update|sync) (?:the )?(?:url|link) when (?:the )?(?:input|text|draft|document|content)(?: or \w+)? changes[.]?$/i.test(label.textContent.trim()))))
-        const before = await page.evaluate(saveControls)
+        const controls = async () => {
+          const states = [await page.evaluate(saveControls)]
+          if (frameSelector) states.push(await page.frameLocator(frameSelector).locator('html').evaluate(saveControls))
+          return states
+        }
+        const before = await controls()
         const savedBefore = failure && savedSelector && await page.locator(savedSelector).isVisible()
         const stopIntercepting = failure && await interceptSaves(page, savePath, evidence, name === 'sessionExpired')
         await writeDraft(page, fields)
@@ -290,7 +295,7 @@ export async function audit({
             if (savedBefore && evidence.savedVisible) evidence.alreadyVisible = true
           }
         }
-        const after = await page.evaluate(saveControls)
+        const after = await controls()
         const updated = page.url()
         if (name === 'staleTab' || name === 'simultaneousEdits') {
           page = await sharedTabs(page, context, url, fields, settleMs, restoreMs, showEditor, name === 'simultaneousEdits')
