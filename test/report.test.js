@@ -62,3 +62,11 @@ test('an existing confirmation does not prove the latest edit was saved', () => 
   assert.match(html, /already visible/)
   assert.doesNotMatch(html, /Possible bug|editor showed “Saved”/)
 })
+
+test('partial recovery explains both kinds of explicit saving rules', () => {
+  const row = { name: 'reload', status: 'partial' }
+  const explain = reload => buildReport([row], 'chromium', { reload }).scenarios[0].explanation
+  assert.match(explain(true), /Possible bug.*every field/)
+  assert.match(explain(false), /expected the draft to clear/)
+  assert.doesNotMatch(buildReport([row]).scenarios[0].explanation, /Possible bug/)
+})

@@ -41,7 +41,11 @@ function explain(row, expected, results = []) {
     const detail = 'An earlier online version came back without the offline change.'
     return expected === true ? 'Possible bug. ' + detail : detail
   }
-  if (row.status === 'partial') return 'Some fields came back and others did not. Check the saving rules for each field.'
+  if (row.status === 'partial') {
+    if (expected === true) return 'Possible bug. You expected every field to return, but some were missing.'
+    if (expected === false) return 'Some fields came back even though you expected the draft to clear.'
+    return 'Some fields came back and others did not. Check the saving rules for each field.'
+  }
   if (row.status === 'pass') return expected === false
     ? 'The text came back even though you expected it to clear. Check the app’s clearing behavior.'
     : 'The latest test text came back in every field.'
