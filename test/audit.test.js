@@ -242,8 +242,10 @@ test('a link setting needs a verified restore and keeps the original loss', asyn
   t.after(() => server.close())
   const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
   for (const path of ['/link', '/broken-link']) {
+    let visits = 0
     const rows = await audit({ url: url + path, selector: '#draft', checks: ['reopen'],
-      settleMs: 0, restoreMs: 400, launchOptions })
+      settleMs: 0, restoreMs: 400, launchOptions, showEditor() { visits++ } })
+    assert.equal(visits, 3)
     assert.equal(rows[0].status, 'lost')
     assert.equal(rows[0].updatedLinkRestored, path === '/link' ? true : undefined)
     assert.doesNotMatch(JSON.stringify(rows), /DraftCrash|localhost|127\.0\.0\.1/)

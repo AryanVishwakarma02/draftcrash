@@ -27,10 +27,11 @@ async function readField(locator, field, options) {
   }, undefined, options)
 }
 
-async function linkRestoresDraft(page, updated, fields, restoreMs) {
+async function linkRestoresDraft(page, updated, fields, restoreMs, showEditor) {
   try {
     await page.goto('about:blank')
     requireSuccessfulNavigation(await page.goto(updated))
+    await showEditor?.(page)
     await Promise.all(fields.map(field => expectDraft(field.locate(page), field, restoreMs)))
     return true
   } catch {
@@ -327,7 +328,7 @@ export async function audit({
         if (linkSetting && result.status === 'lost' && updated !== original &&
             new URL(updated).hash && updated.split('#')[0] === original.split('#')[0] &&
             new URL(updated).origin === new URL(url).origin &&
-            await linkRestoresDraft(page, updated, fields, restoreMs)) {
+            await linkRestoresDraft(page, updated, fields, restoreMs, showEditor)) {
           result.updatedLinkRestored = true
         }
         if (['lost', 'partial'].includes(result.status) && !['staleTab', 'simultaneousEdits', 'rapidEdits'].includes(name)) {
