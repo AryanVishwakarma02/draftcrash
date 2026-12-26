@@ -50,6 +50,6 @@ try {
   }
   if (!process.exitCode) console.log('No new field losses.')
 } catch (error) {
-  console.error(error.message)
+  console.error(error instanceof SyntaxError ? 'Invalid report JSON. Check both report files.' : error.message)
   process.exitCode = 2
 }

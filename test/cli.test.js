@@ -68,3 +68,14 @@ test('comparison rejects conflicting field evidence and incomplete sweeps', asyn
     await assert.rejects(run(process.execPath, [compare, path, path]), { code: 2 })
   }
 })
+
+test('invalid JSON errors exclude sensitive file contents', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'draftcrash-invalid-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'invalid.json')
+  await writeFile(path, 'private-token-is-here')
+  for (const command of [cli, fileURLToPath(new URL('../compare.js', import.meta.url))]) {
+    await assert.rejects(run(process.execPath, [command, path]), error =>
+      error.code === 2 && /JSON/.test(error.stderr) && !error.stderr.includes('private-token'))
+  }
+})

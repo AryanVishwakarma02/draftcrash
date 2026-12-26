@@ -25,6 +25,6 @@ try {
   console.log('Reports: reports/draftcrash.json and reports/draftcrash.html')
   if (report.fullyRecovered !== report.scenarioCount) process.exitCode = 1
 } catch (error) {
-  console.error(error.message)
+  console.error(error instanceof SyntaxError ? 'Invalid audit JSON. Check the configuration file.' : error.message)
   process.exitCode = 2
 }
