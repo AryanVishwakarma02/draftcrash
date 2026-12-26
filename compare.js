@@ -3,17 +3,26 @@ import { readFile } from 'node:fs/promises'
 async function snapshot(path) {
   const report = JSON.parse(await readFile(path, 'utf8'))
   if (report.schemaVersion !== 1 || !['chromium', 'webkit', 'firefox', 'safari'].includes(report.browser) ||
-      !Number.isFinite(report.restoreMs) || report.restoreMs <= 0 ||
+      !Number.isFinite(report.restoreMs) || report.restoreMs < 1 || report.restoreMs > 30000 ||
       !Array.isArray(report.scenarios) || !report.scenarios.length || report.scenarios.length !== report.scenarioCount) {
     throw new Error('Expected a CLI report with timing metadata')
   }
   const fields = new Map()
+  const delays = new Set()
+  const checks = new Set()
   for (const row of report.scenarios) {
-    const delay = row.settleMs ?? report.settleMs
-    if (!/^[a-zA-Z]+$/.test(row.name) || !Number.isFinite(delay) || delay < 0 ||
-        !Array.isArray(row.fields) || !row.fields.length || !['pass', 'partial', 'lost'].includes(row.status)) {
+    const delay = Object.hasOwn(row, 'settleMs') ? row.settleMs : report.settleMs
+    if (typeof row.name !== 'string' || !/^[a-zA-Z]+$/.test(row.name) ||
+        !Number.isFinite(delay) || delay < 0 || delay > 30000 ||
+        !Array.isArray(row.fields) || !row.fields.length || row.fields.length > 20 ||
+        row.fields.length !== report.scenarios[0].fields.length) {
       throw new Error('Cannot compare incomplete trials')
     }
+    delays.add(delay)
+    checks.add(row.name)
+    const recovered = row.fields.filter(field => field.status === 'pass').length
+    const status = recovered === 0 ? 'lost' : recovered === row.fields.length ? 'pass' : 'partial'
+    if (row.status !== status) throw new Error('Trial outcome conflicts with field evidence')
     for (const [i, field] of row.fields.entries()) {
       const key = row.name + ' at ' + delay + ' ms, field ' + (i + 1)
       if (fields.has(key) || field.field !== i + 1 || !['pass', 'lost'].includes(field.status)) {
@@ -22,6 +31,7 @@ async function snapshot(path) {
       fields.set(key, field.status)
     }
   }
+  if (checks.size * delays.size !== report.scenarioCount) throw new Error('Incomplete timing sweep')
   return { browser: report.browser, restoreMs: report.restoreMs, fields }
 }
 

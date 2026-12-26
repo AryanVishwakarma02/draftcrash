@@ -54,3 +54,17 @@ test('CLI writes real browser reports and returns appropriate exit codes', async
     await rm(folder, { recursive: true, force: true })
   }
 })
+
+test('comparison rejects conflicting field evidence and incomplete sweeps', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'draftcrash-compare-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const compare = fileURLToPath(new URL('../compare.js', import.meta.url))
+  const path = join(dir, 'report.json')
+  const row = { name: 'reload', status: 'pass', settleMs: 0, fields: [{ field: 1, status: 'pass' }] }
+  for (const scenarios of [[{ ...row, status: 'lost' }], [row, { ...row, name: 'reopen', settleMs: 50 }],
+    [{ ...row, name: null }], [{ ...row, settleMs: 31000 }]]) {
+    await writeFile(path, JSON.stringify({ schemaVersion: 1, browser: 'chromium', restoreMs: 500,
+      scenarios, scenarioCount: scenarios.length }))
+    await assert.rejects(run(process.execPath, [compare, path, path]), { code: 2 })
+  }
+})
