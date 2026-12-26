@@ -55,7 +55,9 @@ function explain(row, expected, results = []) {
   if (row.saveClue === 'saveRequested') return 'The app changed from “Saved” to “Save draft” when you typed. The earlier message covered the previous version. The new edit may still need saving.'
   if (row.saveClue === 'confirmationButtons') return 'The editor offered Done and Cancel. DraftCrash left before choosing either. The app may require confirmation to keep this edit.'
   if (row.saveClue === 'checkpoint') return 'The editor offered Save and Create Checkpoint. DraftCrash left before using it. Automatic recovery is uncertain.'
-  const later = results.find(other => other.name === row.name && other.settleMs > row.settleMs && other.status === 'pass')
+  const later = results
+    .filter(other => other.name === row.name && other.settleMs > row.settleMs && other.status === 'pass')
+    .sort((a, b) => a.settleMs - b.settleMs)[0]
   if (later) return 'The edit was missing this time. It came back after waiting ' + later.settleMs + ' ms in another test. The app may need time to save.'
   return 'The latest text was missing. Does the app promise to keep edits through this interruption?'
 }

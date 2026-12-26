@@ -50,6 +50,7 @@ test('only compares recovery after the same interruption at a longer delay', () 
   const report = buildReport([
     { name: 'reopen', status: 'lost', settleMs: 0 },
     { name: 'reload', status: 'lost', settleMs: 0 },
+    { name: 'reload', status: 'pass', settleMs: 3000 },
     { name: 'reload', status: 'pass', settleMs: 1500 },
   ])
   assert.doesNotMatch(report.scenarios[0].explanation, /1500/)
