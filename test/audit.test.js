@@ -336,10 +336,26 @@ test('concurrent edits expose whole-form overwrites across tabs', async t => {
   await assert.rejects(audit({ ...config, selectors: ['#draft'] }), /exactly two/)
   const [healthy] = await audit(config)
   assert.equal(healthy.status, 'pass')
+  let visits = 0
   const [race] = await audit({ ...config, async showEditor(page) {
-    await page.evaluate(() => document.addEventListener('input', () => {
-      for (const id of ['draft', 'notes']) localStorage.setItem(id, document.getElementById(id).value)
-    }))
+    if (++visits !== 2) return
+    await page.evaluate(() => {
+      const draft = document.querySelector('#draft')
+      const notes = document.querySelector('#notes')
+      // Hold the second tab's save until the first tab has written its edit.
+      notes.addEventListener('input', event => {
+        event.stopImmediatePropagation()
+        const earlier = draft.value
+        const save = () => {
+          localStorage.setItem('draft', earlier)
+          localStorage.setItem('notes', notes.value)
+        }
+        if (localStorage.getItem('draft') !== earlier) save()
+        else window.addEventListener('storage', event => {
+          if (event.key === 'draft') save()
+        })
+      }, true)
+    })
   } })
   assert.equal(race.status, 'partial')
   assert.equal(race.fields.filter(field => field.previousVersion).length, 1)
