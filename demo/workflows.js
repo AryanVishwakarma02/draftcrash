@@ -32,6 +32,13 @@ for (const app of [
     },
   },
 ]) {
+  if (process.argv.includes('--tabs')) {
+    if (app.selectors.length !== 2) continue
+    await benchmark({ ...app, name: app.name + '-concurrent' }, {
+      checks: ['simultaneousEdits'], settleMs: 1500, restoreMs: 3500,
+    })
+    continue
+  }
   await benchmark(app, {
     checks: safari ? ['reload', 'reopen'] : ['reload', 'reopen', 'offlineEdit'],
     settleMs: [0, 1500], restoreMs: safari ? 10000 : 3500,

@@ -8,8 +8,10 @@ import { audit } from '../index.js'
 import { buildReport, renderReport } from '../report.js'
 
 const rapid = process.argv.includes('--rapid')
+const concurrent = process.argv.includes('--tabs')
 const fixed = process.argv.includes('--fixed')
 const large = process.argv.includes('--large')
+if (concurrent && (rapid || fixed || large)) throw new Error('Use --tabs alone for the two-field ZenPen benchmark')
 if (large && fixed) throw new Error('--fixed only applies to Notepad')
 const apps = large ? [
   { repo: 'swagger-api/swagger-editor', version: '4.14.8', assets: swaggerAssets, selectors: ['.ace_editor'], delays: [0, 1200] },
@@ -97,6 +99,7 @@ await mkdir('reports/upstream', { recursive: true })
 const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
 for (const { repo, sha, version, assets, selectors, frameSelector, delays, tabs = true } of apps) {
   if (fixed && repo !== 'LevelUpInc/notepad') continue
+  if (concurrent && selectors.length !== 2) continue
   const server = serveSnapshot(assets ? assets(version) : snapshotAssets(repo, sha), assets === wikiAssets)
   try {
     await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
@@ -105,9 +108,10 @@ for (const { repo, sha, version, assets, selectors, frameSelector, delays, tabs 
 
     const prefix = 'reports/' + (process.env.DRAFTCRASH_BROWSER ? process.env.DRAFTCRASH_BROWSER + '-' : '') + repo.split('/')[1] + (fixed ? '-fixed' : '')
     const target = { repo: fixed ? repo + ' (local patch)' : repo, sha, version }
-    if (rapid) {
-      const results = await audit({ ...config, checks: ['rapidEdits'], settleMs: delays })
-      await writeReport(prefix + '-rapid', { ...buildReport(results), ...target })
+    if (rapid || concurrent) {
+      const checks = concurrent ? ['simultaneousEdits'] : ['rapidEdits']
+      const results = await audit({ ...config, checks, settleMs: delays })
+      await writeReport(prefix + (concurrent ? '-concurrent' : '-rapid'), { ...buildReport(results), ...target })
       console.log(target.repo, results.map(row => row.settleMs + ' ms=' + row.status).join(' '))
       if (results.some(row => ['unverified', 'setup-error'].includes(row.status))) process.exitCode = 1
       continue

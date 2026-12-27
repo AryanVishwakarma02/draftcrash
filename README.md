@@ -275,6 +275,25 @@ From the repository root in a third terminal, run `node demo/workflows.js` with 
 On Windows, neither app restored the new text after either interruption on Edge, Firefox or WebKit. These 12 checks cover unsaved edits during the first 1.5 seconds. They do not measure recovery after explicit saves or longer autosave intervals.
 
 
+### Rejected saves and two-tab edits
+
+Use **disposable local copies**. The save checks overwrite files and draft posts. Follow the server and browser setup above with Playwright. Each runner writes HTML and JSON under `reports` with a `-saves` or `-concurrent` suffix.
+
+- Run `node demo/ide.js --saves` with the JupyterLab token and a scratch `draft.txt`. This mode only opens JupyterLab.
+- Run `node demo/publishing.js --saves` with the Notebook token and WordPress draft ID. Create `tabs.ipynb` with exactly two rendered Markdown cells and give the WordPress draft a title and one nonempty paragraph. The benchmark saves the draft through the editor. It requires the WordPress REST path `/wp-json/wp/v2/posts/<id>`.
+- Run `npm run test:upstream -- --tabs` for ZenPen’s heading and body. Run `node demo/workflows.js --tabs` for the Node-RED comment name and body in safe mode. The latter leaves the dialog open without deploying flows. An unverified check sets exit code 1.
+
+On Edge for Windows, WordPress 6.8.3, Notebook 7.5.2 and JupyterLab 4.5.2 all returned HTTP 200 on normal saves and restored the text on refresh. When DraftCrash responded with HTTP 401 to the same save, the new text was missing after refresh in each app. The benchmark simulated a rejected write while keeping the browser signed in. It did not check a later retry or recovery after signing in again.
+
+The two-tab check waits for a shared starting draft, edits a different field per tab and reads both from a fresh tab. These results describe the observed save order and can vary on repeat runs.
+
+| Editor | What the reader saw |
+| --- | --- |
+| Jupyter Notebook | One Markdown cell reverted to its earlier text despite two HTTP 200 responses. |
+| WordPress | The title and paragraph sometimes both survived. In another run one field reverted. Both saves returned HTTP 200 in the instrumented trials. |
+| ZenPen | One earlier field returned at both 100 and 500 ms. The affected field varied across runs. |
+| Node-RED | The second tab could not verify the initial comment. The check ended before competing edits. |
+
 ### Retest the Notepad fix
 
 Run `npm run test:upstream -- --fixed` after cloning Notepad as above. The runner applies [the patch](demo/notepad-autosave.patch) to a temporary copy of the pinned script and saves separate results in `reports/notepad-fixed-timing.html` and `reports/notepad-fixed-tabs.html`. The unmodified test run also writes `reports/notepad-tabs.html` and `reports/zenpen-tabs.html`.

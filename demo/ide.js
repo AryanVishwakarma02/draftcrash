@@ -1,4 +1,5 @@
 import { writeFile, mkdir } from 'node:fs/promises'
+import { benchmark } from './benchmark.js'
 import { audit } from '../index.js'
 import { buildReport, renderReport } from '../report.js'
 
@@ -11,6 +12,17 @@ for (const [name, url, selector] of [
   ['vscode', 'http://127.0.0.1:38121', '.monaco-editor:visible'],
   ['jupyterlab', 'http://127.0.0.1:38122/lab/tree/draft.txt?token=' + encodeURIComponent(token), '.jp-FileEditor .cm-content:visible'],
 ]) {
+  if (process.argv.includes('--saves')) {
+    if (name !== 'jupyterlab') continue
+    await benchmark({
+      name: 'jupyterlab-saves', repo: 'jupyterlab/jupyterlab', version: '4.5.2', url, selector,
+      savePath: '/api/contents/draft.txt',
+      async saveDraft(page) {
+        await page.keyboard.press('ControlOrMeta+s')
+      },
+    }, { checks: ['reload', 'sessionExpired'], settleMs: 2500, restoreMs: 10000 })
+    continue
+  }
   const results = await audit({
     url, selector, browser, checks: rapid ? ['rapidEdits'] : ['reload', 'reopen'], settleMs: 2500, restoreMs: 10000,
     launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
