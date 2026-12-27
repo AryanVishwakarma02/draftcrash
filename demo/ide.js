@@ -5,6 +5,7 @@ import { buildReport, renderReport } from '../report.js'
 
 const browser = process.env.DRAFTCRASH_BROWSER ?? 'chromium'
 const rapid = process.argv.includes('--rapid')
+if (process.argv.includes('--sign-in') && !process.argv.includes('--saves')) throw new Error('Use --sign-in with --saves')
 const token = process.env.JUPYTER_TOKEN
 if (!token) throw new Error('Set JUPYTER_TOKEN for the disposable local JupyterLab server')
 await mkdir('reports', { recursive: true })

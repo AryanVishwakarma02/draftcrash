@@ -1,7 +1,8 @@
 import { benchmark } from './benchmark.js'
 
 if (process.env.DRAFTCRASH_BROWSER === 'safari') throw new Error('Publishing benchmarks require a Playwright engine')
-const saves = process.argv.includes('--saves')
+const tabs = process.argv.includes('--tabs')
+const saves = tabs || process.argv.includes('--saves')
 const notebook = saves ? 'tabs.ipynb' : 'draft.ipynb'
 const token = process.env.JUPYTER_TOKEN
 if (!/^[1-9][0-9]*$/.test(process.env.WP_DRAFT_ID ?? '')) throw new Error('Set WP_DRAFT_ID to a disposable draft ID')
@@ -47,6 +48,12 @@ for (const app of [
     },
   },
 ]) {
+  if (tabs) {
+    await benchmark({ ...app, name: app.name + '-concurrent' }, {
+      checks: ['simultaneousEdits'], settleMs: 1500, restoreMs: 4000,
+    })
+    continue
+  }
   await benchmark(saves ? { ...app, name: app.name + '-saves' } : { ...app, saveDraft: undefined }, {
     checks: saves ? ['reload', 'sessionExpired', 'simultaneousEdits'] : ['reload', 'reopen'],
     settleMs: 1500, restoreMs: 4000,

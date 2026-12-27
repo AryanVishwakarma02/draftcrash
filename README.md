@@ -296,6 +296,28 @@ The two-tab check waits for a shared starting draft, edits a different field per
 | ZenPen | One earlier field returned at both 100 and 500 ms. The affected field varied across runs. |
 | Node-RED | The second tab could not verify the initial comment. The check ended before competing edits. |
 
+### Recovery after signing back in
+
+Run `node demo/ide.js --saves --sign-in` with the disposable JupyterLab instance or `node demo/publishing.js --saves --sign-in` with Notebook and WordPress. Follow the rejected-save setup above. For WordPress, disable automatic login, use the local Playground admin account, and set `WP_PLAYGROUND_PASSWORD` to its temporary password. Each Jupyter command needs the corresponding server's `JUPYTER_TOKEN`.
+
+On Edge for Windows, each normal save returned HTTP 200 and survived refresh. After the simulated HTTP 401, DraftCrash checked the edit on reload, cleared the isolated browser context's cookies, opened the protected editor without a token in its URL, and signed in through the login form. The WordPress title and paragraph, both Notebook cells and the JupyterLab text were still missing after sign-in. This measures automatic recovery after a rejected save. The test never resubmits the missing edit. Reports end in `-saves-sign-in`.
+
+### Repeated two-tab results
+
+Run `node demo/publishing.js --tabs` with the same two-field scratch documents to run only competing saves. To repeat the checks, rerun this command, `npm run test:upstream -- --tabs` and `node demo/workflows.js --tabs`. Copy the `-concurrent` reports between runs to keep each observation.
+
+Five Edge runs per app and delay produced the following results. The two tabs used the same account or browser storage.
+
+| App | Wait | Both edits survived | Earlier value returned | Could not verify shared draft |
+| --- | ---: | ---: | ---: | ---: |
+| WordPress | 1,500 ms | 1 | 4 | 0 |
+| Jupyter Notebook | 1,500 ms | 0 | 5 | 0 |
+| ZenPen | 100 ms | 0 | 5 | 0 |
+| ZenPen | 500 ms | 0 | 5 | 0 |
+| Node-RED | 1,500 ms | 0 | 0 | 5 |
+
+The WordPress paragraph and the second Notebook cell reverted in every partial result. ZenPen restored an older heading nine times and an older body once. Node-RED stopped before the competing writes because the first tab's unconfirmed comment was missing in the second tab. These counts describe this run and can vary with timing.
+
 ### Retest the Notepad fix
 
 Run `npm run test:upstream -- --fixed` after cloning Notepad as above. The runner applies [the patch](demo/notepad-autosave.patch) to a temporary copy of the pinned script and saves separate results in `reports/notepad-fixed-timing.html` and `reports/notepad-fixed-tabs.html`. The unmodified test run also writes `reports/notepad-tabs.html` and `reports/zenpen-tabs.html`.
