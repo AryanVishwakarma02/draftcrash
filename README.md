@@ -116,6 +116,27 @@ Choose a `settleMs` longer than your autosave debounce. If zero requests match, 
 
 ## Open-source editor results
 
+### Two quick edits in 11 apps
+
+Append `--rapid` to the local Playwright benchmark commands after starting the fixtures below. This runs only `rapidEdits` and writes separate `-rapid.json` and `-rapid.html` files. For example, use `npm run test:upstream -- --large --rapid` or `node demo/workflows.js --rapid`.
+
+On Windows with Edge, the second edit returned in 9 of 18 trials. None of the other nine restored the first test value. The 74 accompanying interruption checks recovered 39 edits. Timing varied between runs, especially near autosave deadlines.
+
+| App | Latest edit recovered | Wait after second edit |
+| --- | --- | --- |
+| Notepad | 2/4 | Recovered at 900 and 1,200 ms. Missing at 500 and 700 ms. |
+| Swagger Editor | 1/2 | Recovered at 1,200 ms. Missing at 0 ms. |
+| ZenPen | 2/2 | 100 and 500 ms |
+| CyberChef | 2/2 | 0 and 1,500 ms |
+| TiddlyWiki | 1/1 | 1,200 ms |
+| VS Code | 1/1 | 2,500 ms |
+| Node-RED | 0/2 | 0 and 1,500 ms |
+| WordPress and Jupyter Notebook | 0/2 | 1,500 ms each |
+| JupyterLab | 0/1 | 2,500 ms |
+| Markdown Editor | 0/1 | 1,200 ms |
+
+WordPress offered Save draft after the title changed. Node-RED still offered Done and Cancel. Jupyter Notebook offered a checkpoint. These controls indicate ways to save manually. The trials interrupted editing before using them.
+
 ### What the automatic explanations found
 
 An Edge run on Windows covered 74 interruptions across 11 local apps, including four stale-tab checks. The runner recovered 38 edits. It flagged no possible bugs among the 36 losses. No recovery rules were supplied.

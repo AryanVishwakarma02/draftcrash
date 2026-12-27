@@ -7,6 +7,7 @@ import { extname, join } from 'node:path'
 import { audit } from '../index.js'
 import { buildReport, renderReport } from '../report.js'
 
+const rapid = process.argv.includes('--rapid')
 const fixed = process.argv.includes('--fixed')
 const large = process.argv.includes('--large')
 if (large && fixed) throw new Error('--fixed only applies to Notepad')
@@ -101,9 +102,17 @@ for (const { repo, sha, version, assets, selectors, frameSelector, delays, tabs 
     await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
     const url = 'http://127.0.0.1:' + server.address().port
     const config = { url, selectors, frameSelector, launchOptions }
-    const trials = await audit({ ...config, settleMs: delays })
+
     const prefix = 'reports/' + (process.env.DRAFTCRASH_BROWSER ? process.env.DRAFTCRASH_BROWSER + '-' : '') + repo.split('/')[1] + (fixed ? '-fixed' : '')
     const target = { repo: fixed ? repo + ' (local patch)' : repo, sha, version }
+    if (rapid) {
+      const results = await audit({ ...config, checks: ['rapidEdits'], settleMs: delays })
+      await writeReport(prefix + '-rapid', { ...buildReport(results), ...target })
+      console.log(target.repo, results.map(row => row.settleMs + ' ms=' + row.status).join(' '))
+      if (results.some(row => ['unverified', 'setup-error'].includes(row.status))) process.exitCode = 1
+      continue
+    }
+    const trials = await audit({ ...config, settleMs: delays })
     if (tabs) {
       const results = await audit({ ...config, checks: ['staleTab'], settleMs: 1200 })
       await writeReport(prefix + '-tabs', { ...buildReport(results), ...target, settleMs: 1200 })

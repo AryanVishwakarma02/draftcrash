@@ -6,6 +6,8 @@ const browser = process.env.DRAFTCRASH_BROWSER ?? 'chromium'
 const safari = browser === 'safari'
 
 export async function benchmark(app, { checks, settleMs, restoreMs }) {
+  const rapid = process.argv.includes('--rapid')
+  if (rapid) checks = ['rapidEdits']
   await mkdir('reports', { recursive: true })
   const results = await audit({
     ...app, browser, checks, settleMs, restoreMs,
@@ -21,7 +23,7 @@ export async function benchmark(app, { checks, settleMs, restoreMs }) {
   if (results.some(row => ['setup-error', 'unverified'].includes(row.status))) process.exitCode = 1
   const report = { ...buildReport(results, browser), repo: app.repo, version: app.version }
   if (!Array.isArray(settleMs)) report.settleMs = settleMs
-  const prefix = 'reports/' + browser + '-' + app.name
+  const prefix = 'reports/' + browser + '-' + app.name + (rapid ? '-rapid' : '')
   await writeFile(prefix + '.json', JSON.stringify(report, null, 2) + '\n')
   await writeFile(prefix + '.html', renderReport(report))
 }

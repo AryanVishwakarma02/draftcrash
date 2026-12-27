@@ -3,6 +3,7 @@ import { audit } from '../index.js'
 import { buildReport, renderReport } from '../report.js'
 
 const browser = process.env.DRAFTCRASH_BROWSER ?? 'chromium'
+const rapid = process.argv.includes('--rapid')
 const token = process.env.JUPYTER_TOKEN
 if (!token) throw new Error('Set JUPYTER_TOKEN for the disposable local JupyterLab server')
 await mkdir('reports', { recursive: true })
@@ -11,7 +12,7 @@ for (const [name, url, selector] of [
   ['jupyterlab', 'http://127.0.0.1:38122/lab/tree/draft.txt?token=' + encodeURIComponent(token), '.jp-FileEditor .cm-content:visible'],
 ]) {
   const results = await audit({
-    url, selector, browser, checks: ['reload', 'reopen'], settleMs: 2500, restoreMs: 10000,
+    url, selector, browser, checks: rapid ? ['rapidEdits'] : ['reload', 'reopen'], settleMs: 2500, restoreMs: 10000,
     launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
     async openDraft(page, url) {
       const origin = new URL(url).origin
@@ -31,7 +32,7 @@ for (const [name, url, selector] of [
   console.log(browser, name, results.map(row => row.name + '=' + row.status).join(' '))
   if (results.some(row => row.status !== 'pass' && row.status !== 'lost')) process.exitCode = 1
   const report = { ...buildReport(results, browser), repo: name, settleMs: 2500 }
-  const prefix = 'reports/' + browser + '-' + name
+  const prefix = 'reports/' + browser + '-' + name + (rapid ? '-rapid' : '')
   await writeFile(prefix + '.json', JSON.stringify(report, null, 2) + '\n')
   await writeFile(prefix + '.html', renderReport(report))
 }
