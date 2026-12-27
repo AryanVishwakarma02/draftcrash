@@ -431,3 +431,22 @@ test('manual controls from the online edit cannot explain an offline loss', asyn
   assert.equal(row.status, 'lost')
   assert.equal(row.saveClue, undefined)
 })
+
+test('rapid edits distinguish a first save from a confirmation of the latest edit', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  for (const [label, expected] of [['Saved', undefined], ['Save draft', 'saveRequested']]) {
+    const [row] = await audit({ url: url + '/broken', selector: '#draft', checks: ['rapidEdits'],
+      launchOptions, settleMs: 0, restoreMs: 250, async showEditor(page) {
+        await page.evaluate(label => {
+          let edits = 0
+          document.querySelector('#draft').oninput = () => {
+            document.querySelector('#state').textContent = ++edits === 1 ? 'Saved' : label
+          }
+        }, label)
+      } })
+    assert.equal(row.status, 'lost')
+    assert.equal(row.saveClue, expected)
+  }
+})

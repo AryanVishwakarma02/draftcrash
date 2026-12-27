@@ -287,6 +287,10 @@ export async function audit({
         const stopIntercepting = failure && await interceptSaves(page, savePath, evidence, name === 'sessionExpired')
         await writeDraft(page, fields)
         if (name === 'rapidEdits') {
+          const firstEdit = await controls()
+          for (const [i, state] of firstEdit.entries()) {
+            if (state.saved) before[i].saved = true
+          }
           nextEdit(fields)
           await writeDraft(page, fields)
         }
@@ -331,7 +335,7 @@ export async function audit({
             await linkRestoresDraft(page, updated, fields, restoreMs, showEditor)) {
           result.updatedLinkRestored = true
         }
-        if (['lost', 'partial'].includes(result.status) && !['staleTab', 'simultaneousEdits', 'rapidEdits', 'offlineEdit'].includes(name)) {
+        if (['lost', 'partial'].includes(result.status) && !['staleTab', 'simultaneousEdits', 'offlineEdit'].includes(name)) {
           recordSaveClue(result, before, after)
         }
         if (failure) result.evidence = evidence
