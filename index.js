@@ -92,18 +92,24 @@ function nextEdit(fields) {
   }
 }
 
-async function sharedTabs(page, context, url, fields, settleMs, restoreMs, showEditor, simultaneous) {
+async function sharedTabs(page, context, url, fields, settleMs, restoreMs, showEditor, simultaneous, saveDraft) {
   const newer = await context.newPage()
   requireSuccessfulNavigation(await newer.goto(url))
   await showEditor?.(newer)
   // Verify the tabs share the same draft before testing overwrite behavior.
-  await Promise.all(fields.map(field => expectDraft(field.locate(newer), field, restoreMs)))
+  try {
+    await Promise.all(fields.map(field => expectDraft(field.locate(newer), field, restoreMs)))
+  } catch {
+    return null
+  }
   nextEdit(fields)
   if (simultaneous) {
     await Promise.all([writeDraft(page, [fields[0]]), writeDraft(newer, [fields[1]])])
+    if (saveDraft) await Promise.all([saveDraft(page), saveDraft(newer)])
     await newer.waitForTimeout(settleMs)
   } else {
     await writeDraft(newer, fields)
+    await saveDraft?.(newer)
     await newer.waitForTimeout(settleMs)
     await page.goto('about:blank')
     await page.close()
@@ -179,7 +185,7 @@ function fieldStatus(fields) {
 
 export async function audit({
   url, selector, selectors = [selector], frameSelector, settleMs: timing = 500, restoreMs = 1500,
-  openDraft, showEditor, browser: engine = process.env.DRAFTCRASH_BROWSER ?? 'chromium',
+  openDraft, showEditor, saveDraft, browser: engine = process.env.DRAFTCRASH_BROWSER ?? 'chromium',
   expectedRecovery = {}, savePath, savedSelector, checks = engine === 'safari' ? ['reload'] : Object.keys(scenarios), launchOptions = {},
 }) {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) throw new Error('An HTTP(S) URL is required')
@@ -213,6 +219,10 @@ export async function audit({
     if (savedSelector !== undefined && (typeof savedSelector !== 'string' || !savedSelector.trim())) {
       throw new Error('savedSelector must identify the visible saved state')
     }
+  }
+  if (saveDraft !== undefined && (typeof saveDraft !== 'function' || engine === 'safari' ||
+      checks.some(name => !['reload', 'sessionExpired', 'saveFailure', 'staleTab', 'simultaneousEdits'].includes(name)))) {
+    throw new Error('saveDraft requires a Playwright callback and reload, save interruption or tab checks')
   }
   if (showEditor !== undefined && typeof showEditor !== 'function') throw new Error('showEditor must be a function')
   if (openDraft !== undefined && typeof openDraft !== 'function') throw new Error('openDraft must be a function')
@@ -295,6 +305,7 @@ export async function audit({
           await writeDraft(page, fields)
         }
         populated = true
+        await saveDraft?.(page)
         await page.waitForTimeout(settleMs)
         if (failure) {
           await stopIntercepting()
@@ -310,7 +321,11 @@ export async function audit({
         const after = await controls()
         const updated = page.url()
         if (name === 'staleTab' || name === 'simultaneousEdits') {
-          page = await sharedTabs(page, context, url, fields, settleMs, restoreMs, showEditor, name === 'simultaneousEdits')
+          page = await sharedTabs(page, context, url, fields, settleMs, restoreMs, showEditor, name === 'simultaneousEdits', saveDraft)
+          if (!page) {
+            results.push({ ...trial, status: 'unverified', sharedDraft: false })
+            continue
+          }
         } else {
           page = (await interrupt(page, context, url, fields, settleMs, openProfile)) ?? page
         }
@@ -341,7 +356,7 @@ export async function audit({
         if (failure) result.evidence = evidence
         results.push(result)
       } catch {
-        results.push({ ...trial, status: populated ? 'unverified' : 'setup-error' })
+        results.push({ ...trial, status: populated ? 'unverified' : 'setup-error', ...(failure && { evidence }) })
       } finally {
         try {
           await context?.close()

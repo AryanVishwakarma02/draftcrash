@@ -164,6 +164,8 @@ test('a stale tab can replace a newer draft when it leaves the editor', async t 
   assert.match(renderReport(buildReport([stale])), /older version restored/)
   const [isolated] = await audit({ ...config, url: url + '/session-only' })
   assert.equal(isolated.status, 'unverified')
+  assert.equal(isolated.sharedDraft, false)
+  assert.match(buildReport([isolated]).scenarios[0].explanation, /before making competing edits/)
 })
 
 test('reads the editor document in a frame even when the keyboard buffer is empty', async t => {
@@ -334,7 +336,11 @@ test('concurrent edits expose whole-form overwrites across tabs', async t => {
   const config = { url: url + '/healthy', selectors: ['#draft', '#notes'], launchOptions,
     checks: ['simultaneousEdits'], settleMs: 100, restoreMs: 500 }
   await assert.rejects(audit({ ...config, selectors: ['#draft'] }), /exactly two/)
-  const [healthy] = await audit(config)
+  const writers = []
+  const [healthy] = await audit({ ...config, saveDraft(page) { writers.push(page) } })
+  assert.equal(writers.length, 3)
+  assert.equal(writers[0], writers[1])
+  assert.notEqual(writers[1], writers[2])
   assert.equal(healthy.status, 'pass')
   let visits = 0
   const [race] = await audit({ ...config, async showEditor(page) {
@@ -449,4 +455,39 @@ test('rapid edits distinguish a first save from a confirmation of the latest edi
     assert.equal(row.status, 'lost')
     assert.equal(row.saveClue, expected)
   }
+})
+
+test('manual saves run inside the interruption window and override button guesses', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  const statuses = []
+  const config = { url: url + '/broken', selector: '#draft', launchOptions, checks: ['reload', 'sessionExpired'],
+    savePath: '/api/draft', settleMs: 0, restoreMs: 300, async showEditor(page) {
+      await page.evaluate(() => {
+        document.querySelector('#state').textContent = 'Save and create checkpoint'
+        document.querySelector('#draft').value = localStorage.getItem('manual') ?? ''
+      })
+    },
+    async saveDraft(page) {
+      statuses.push(await page.evaluate(async () => {
+        const value = document.querySelector('#draft').value
+        const response = await fetch('/api/draft', { method: 'POST', body: value })
+        if (response.ok) localStorage.setItem('manual', value)
+        return response.status
+      }))
+    } }
+  await assert.rejects(audit({ ...config, saveDraft: 'click' }), /saveDraft/)
+  const results = await audit(config)
+  assert.deepEqual(statuses, [204, 401])
+  assert.deepEqual(results.map(row => row.status), ['pass', 'lost'])
+  const explanation = buildReport(results).scenarios[1].explanation
+  assert.match(explanation, /401/)
+  assert.doesNotMatch(explanation, /checkpoint/i)
+  const [failed] = await audit({ ...config, checks: ['sessionExpired'], async saveDraft(page) {
+    await config.saveDraft(page)
+    throw new Error('Editor closed after rejection')
+  } })
+  assert.equal(failed.status, 'unverified')
+  assert.equal(failed.evidence.rejected, 1)
 })

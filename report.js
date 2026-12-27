@@ -26,6 +26,7 @@ const escape = value => String(value).replace(/[&<>"']/g, character =>
 
 function explain(row, expected, results = []) {
   if (row.status === 'setup-error') return 'DraftCrash could not verify the starting draft. Check the editor setup.'
+  if (row.sharedDraft === false) return 'The second tab could not verify the starting draft. DraftCrash stopped before making competing edits. Check that both tabs open the same saved draft.'
   if (row.status === 'unverified') return 'DraftCrash could not confirm what came back. Try this check again.'
   if (expected === false && row.fields?.some(field => field.previousVersion)) {
     return 'An older version returned even though you expected the draft to clear. Check whether earlier edits should also be removed.'
@@ -54,6 +55,10 @@ function explain(row, expected, results = []) {
     : 'The latest test text came back in every field.'
   if (expected === true) return 'Possible bug. You expected the app to keep the text, but the latest edit was missing.'
   if (expected === false) return 'Expected behavior under your rule. You said the app should clear this draft.'
+  if (row.evidence?.rejected) {
+    const reason = row.name === 'sessionExpired' ? 'HTTP 401 (session expired)' : 'HTTP 503 (save unavailable)'
+    return 'DraftCrash simulated ' + reason + ' on a save request. The latest edit was missing after reload. Check whether the app offers a local backup.'
+  }
   if (row.updatedLinkRestored) return 'Link recovery verified. The updated link brought the text back. Whether the original link should also restore it is unclear. Keep the updated link private.'
   if (row.saveClue === 'saveRequested') return 'The app changed from “Saved” to “Save draft” when you typed. The earlier message covered the previous version. The new edit may still need saving.'
   if (row.saveClue === 'confirmationButtons') return 'The editor offered Done and Cancel. DraftCrash left before choosing either. The app may require confirmation to keep this edit.'

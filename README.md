@@ -112,6 +112,10 @@ The optional `saveFailure` check intercepts same-origin fetch and XHR writes (PO
 
 Use `sessionExpired` in place of `saveFailure` to simulate HTTP 401 on the same writes. This checks whether a local draft survives an expired login response. Cookies stay intact and DraftCrash never signs in. A redirect that hides the editor can leave recovery unverified.
 
+For manual saving, pass an async `saveDraft(page)` callback to the Playwright JavaScript API. Use `checks: ['reload', 'sessionExpired']` with the same editor and `savePath` to compare a working save with a rejected one. Trigger the save and wait for its response inside the callback. Handle an expected rejection so the reload can proceed. The callback also supports `saveFailure`, `staleTab` and `simultaneousEdits`. It runs once for the initial draft and again for each tab that writes a newer edit. The two competing saves run concurrently. Use disposable data because the control and tab checks write to the app.
+
+If the second tab cannot verify every starting field, the tab checks return `unverified` with `sharedDraft: false` and stop before competing edits.
+
 Choose a `settleMs` longer than your autosave debounce. If zero requests match, the result is unverified. The optional `savedSelector` should match only the successful state. DraftCrash samples its visibility immediately before reloading. A recovered local copy can pass even when the server rejected the save. JSON evidence contains the rejection count and, when configured, indicator visibility.
 
 ## Open-source editor results
