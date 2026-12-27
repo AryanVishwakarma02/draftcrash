@@ -403,3 +403,15 @@ test('a password prompt replacing the editor is unverified', async t => {
     } })
   assert.equal(row.status, 'unverified')
 })
+
+test('manual controls from the online edit cannot explain an offline loss', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  const [row] = await audit({ url: url + '/broken', selector: '#draft', checks: ['offlineEdit'],
+    launchOptions, settleMs: 0, restoreMs: 250, async showEditor(page) {
+      await page.locator('#state').evaluate(el => { el.textContent = 'Save and create checkpoint' })
+    } })
+  assert.equal(row.status, 'lost')
+  assert.equal(row.saveClue, undefined)
+})

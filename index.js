@@ -331,7 +331,7 @@ export async function audit({
             await linkRestoresDraft(page, updated, fields, restoreMs, showEditor)) {
           result.updatedLinkRestored = true
         }
-        if (['lost', 'partial'].includes(result.status) && !['staleTab', 'simultaneousEdits', 'rapidEdits'].includes(name)) {
+        if (['lost', 'partial'].includes(result.status) && !['staleTab', 'simultaneousEdits', 'rapidEdits', 'offlineEdit'].includes(name)) {
           recordSaveClue(result, before, after)
         }
         if (failure) result.evidence = evidence
