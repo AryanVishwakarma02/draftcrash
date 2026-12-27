@@ -78,15 +78,15 @@ const labels = { pass: 'Recovered', lost: 'Lost', partial: 'Partial', unverified
 export function saveFinding({ name, evidence, status, fields }) {
   if (!evidence) return ''
   if (!evidence.rejected) return 'No matching save request. Check the endpoint and autosave delay.'
-  const summary = (name === 'sessionExpired' ? 'HTTP 401' : 'HTTP 503') + ' returned for ' + evidence.rejected + ' save request(s).'
+  let summary = (name === 'sessionExpired' ? 'HTTP 401' : 'HTTP 503') + ' returned for ' + evidence.rejected + ' save request(s).'
   if (evidence.afterSignIn) {
     const outcome = {
       pass: 'All the latest edits came back after signing in again.',
       partial: 'Only some of the latest edits came back after signing in again.',
-      lost: 'The latest edits were still missing after signing in again.',
+      lost: 'None of the latest edits were present after signing in again.',
       unverified: 'DraftCrash could not verify recovery after sign-in.',
     }
-    return summary + ' ' + outcome[evidence.afterSignIn.status]
+    summary += ' ' + outcome[evidence.afterSignIn.status]
   }
   if (evidence.alreadyVisible) return summary + ' The save indicator was already visible before typing. It may refer to an earlier edit.'
   if (evidence.savedVisible && (status === 'lost' || fields?.some(field => field.status === 'lost'))) {

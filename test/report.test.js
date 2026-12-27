@@ -79,3 +79,12 @@ test('a restored older version violates an explicit clearing rule', () => {
     assert.match(report.scenarios[0].explanation, /older version.*expected the draft to clear/)
   }
 })
+
+test('a sign-in follow-up keeps the original save indicator evidence', () => {
+  for (const alreadyVisible of [true, false]) {
+    const evidence = { rejected: 1, savedVisible: true, alreadyVisible, afterSignIn: { status: 'pass' } }
+    const html = renderReport(buildReport([{ name: 'sessionExpired', status: 'lost', evidence }]))
+    assert.match(html, /came back after signing in again/)
+    assert.match(html, alreadyVisible ? /already visible/ : /editor showed “Saved” before reload/)
+  }
+})
