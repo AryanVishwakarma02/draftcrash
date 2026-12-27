@@ -79,6 +79,15 @@ export function saveFinding({ name, evidence, status, fields }) {
   if (!evidence) return ''
   if (!evidence.rejected) return 'No matching save request. Check the endpoint and autosave delay.'
   const summary = (name === 'sessionExpired' ? 'HTTP 401' : 'HTTP 503') + ' returned for ' + evidence.rejected + ' save request(s).'
+  if (evidence.afterSignIn) {
+    const outcome = {
+      pass: 'All the latest edits came back after signing in again.',
+      partial: 'Only some of the latest edits came back after signing in again.',
+      lost: 'The latest edits were still missing after signing in again.',
+      unverified: 'DraftCrash could not verify recovery after sign-in.',
+    }
+    return summary + ' ' + outcome[evidence.afterSignIn.status]
+  }
   if (evidence.alreadyVisible) return summary + ' The save indicator was already visible before typing. It may refer to an earlier edit.'
   if (evidence.savedVisible && (status === 'lost' || fields?.some(field => field.status === 'lost'))) {
     return summary + ' The editor showed “Saved” before reload, but draft text was lost. Check the response status before confirming a save.'
@@ -115,6 +124,8 @@ export function renderReport(report) {
     <th scope="row">${action(result.name)}${result.settleMs === undefined ? '' : ' · ' + escape(result.settleMs) + ' ms'}${result.evidence ? '<p class="finding">' + escape(saveFinding(result)) + '</p>' : ''}</th>
     <td><span class="badge ${escape(result.status)}">${escape(labels[result.status])}</span><p>${escape(result.explanation ?? explain(result))}</p></td>
     <td>${result.fields?.map(field => 'Field ' + escape(field.field) + ': ' + escape(labels[field.status]) +
+      (result.evidence?.afterSignIn?.fields ? ' after reload, ' +
+        escape(labels[result.evidence.afterSignIn.fields[field.field - 1]?.status]) + ' after sign-in' : '') +
       (field.previousVersion ? ' (older version restored)' : '')).join('<br>') ?? 'No field evidence'}</td>
   </tr>`).join('')
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

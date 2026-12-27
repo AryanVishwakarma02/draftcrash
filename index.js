@@ -176,6 +176,23 @@ async function interceptSaves(page, path, evidence, expired) {
   return () => page.unroute(matches)
 }
 
+async function checkFields(page, fields, restoreMs) {
+  const fieldResults = await Promise.all(fields.map(async (field, index) => {
+    const locator = field.locate(page)
+    try {
+      await expectDraft(locator, field, restoreMs)
+      return { field: index + 1, status: 'pass' }
+    } catch {
+      const restored = await readField(locator, field, { timeout: 500 }).catch(() => null)
+      if (field.previous && restored === field.previous) {
+        return { field: index + 1, status: 'lost', previousVersion: true }
+      }
+      return { field: index + 1, status: restored === null ? 'unverified' : restored === field.token ? 'pass' : 'lost' }
+    }
+  }))
+  return { status: fieldStatus(fieldResults), fields: fieldResults }
+}
+
 function fieldStatus(fields) {
   if (fields.some(result => result.status === 'unverified')) return 'unverified'
   if (fields.every(result => result.status === 'lost')) return 'lost'
@@ -185,7 +202,7 @@ function fieldStatus(fields) {
 
 export async function audit({
   url, selector, selectors = [selector], frameSelector, settleMs: timing = 500, restoreMs = 1500,
-  openDraft, showEditor, saveDraft, browser: engine = process.env.DRAFTCRASH_BROWSER ?? 'chromium',
+  openDraft, showEditor, saveDraft, signInAgain, browser: engine = process.env.DRAFTCRASH_BROWSER ?? 'chromium',
   expectedRecovery = {}, savePath, savedSelector, checks = engine === 'safari' ? ['reload'] : Object.keys(scenarios), launchOptions = {},
 }) {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) throw new Error('An HTTP(S) URL is required')
@@ -219,6 +236,9 @@ export async function audit({
     if (savedSelector !== undefined && (typeof savedSelector !== 'string' || !savedSelector.trim())) {
       throw new Error('savedSelector must identify the visible saved state')
     }
+  }
+  if (signInAgain !== undefined && (typeof signInAgain !== 'function' || !checks.includes('sessionExpired'))) {
+    throw new Error('signInAgain requires a callback and sessionExpired')
   }
   if (saveDraft !== undefined && (typeof saveDraft !== 'function' || engine === 'safari' ||
       checks.some(name => !['reload', 'sessionExpired', 'saveFailure', 'staleTab', 'simultaneousEdits'].includes(name)))) {
@@ -330,20 +350,17 @@ export async function audit({
           page = (await interrupt(page, context, url, fields, settleMs, openProfile)) ?? page
         }
         await showEditor?.(page)
-        const fieldResults = await Promise.all(fields.map(async (field, index) => {
-          const locator = field.locate(page)
+        const result = { ...trial, ...await checkFields(page, fields, restoreMs) }
+        if (name === 'sessionExpired' && signInAgain && ['lost', 'partial'].includes(result.status)) {
+          evidence.afterSignIn = { status: 'unverified' }
           try {
-            await expectDraft(locator, field, restoreMs)
-            return { field: index + 1, status: 'pass' }
+            requireSuccessfulNavigation(await signInAgain(page, url))
+            await showEditor?.(page)
+            evidence.afterSignIn = await checkFields(page, fields, restoreMs)
           } catch {
-            const restored = await readField(locator, field, { timeout: 500 }).catch(() => null)
-            if (field.previous && restored === field.previous) {
-              return { field: index + 1, status: 'lost', previousVersion: true }
-            }
-            return { field: index + 1, status: restored === null ? 'unverified' : restored === field.token ? 'pass' : 'lost' }
+            // Preserve the verified reload outcome if sign-in or navigation fails.
           }
-        }))
-        const result = { ...trial, status: fieldStatus(fieldResults), fields: fieldResults }
+        }
         if (linkSetting && result.status === 'lost' && updated !== original &&
             new URL(updated).hash && updated.split('#')[0] === original.split('#')[0] &&
             new URL(updated).origin === new URL(url).origin &&

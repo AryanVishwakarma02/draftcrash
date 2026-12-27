@@ -491,3 +491,33 @@ test('manual saves run inside the interruption window and override button guesse
   assert.equal(failed.status, 'unverified')
   assert.equal(failed.evidence.rejected, 1)
 })
+
+test('sign-in rechecks the original edit without writing it again or masking a failed login', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const config = {
+    url: url + '/false-saved', selector: '#draft', checks: ['sessionExpired'], savePath: '/api/draft',
+    launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
+    settleMs: 300, restoreMs: 400,
+    async openDraft(page, target) {
+      await page.addInitScript(() => {
+        document.addEventListener('input', event => sessionStorage.setItem('pending', event.target.value))
+        window.addEventListener('load', () => {
+          if (location.search === '?signed-in') document.querySelector('#draft').value = sessionStorage.getItem('pending')
+        })
+      })
+      return page.goto(target)
+    },
+  }
+  await assert.rejects(audit({ ...config, signInAgain: true }), /signInAgain/)
+  const [row] = await audit({ ...config, signInAgain: (page, target) => page.goto(target + '?signed-in') })
+  assert.equal(row.status, 'lost')
+  assert.equal(row.evidence.afterSignIn.status, 'pass')
+  const html = renderReport(buildReport([row]))
+  assert.match(html, /Recovered after sign-in/)
+  assert.doesNotMatch(html, /DraftCrash test|signed-in/)
+  const [failed] = await audit({ ...config, signInAgain() { throw new Error('private login details') } })
+  assert.equal(failed.status, 'lost')
+  assert.equal(failed.evidence.afterSignIn.status, 'unverified')
+  assert.doesNotMatch(JSON.stringify(failed), /private login details/)
+})
