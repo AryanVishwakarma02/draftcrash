@@ -71,3 +71,11 @@ test('partial recovery explains both kinds of explicit saving rules', () => {
   assert.match(explain(false), /expected the draft to clear/)
   assert.doesNotMatch(buildReport([row]).scenarios[0].explanation, /Possible bug/)
 })
+
+test('a restored older version violates an explicit clearing rule', () => {
+  for (const name of ['rapidEdits', 'offlineEdit', 'staleTab', 'simultaneousEdits']) {
+    const row = { name, status: 'lost', fields: [{ field: 1, status: 'lost', previousVersion: true }] }
+    const report = buildReport([row], 'chromium', { [name]: false })
+    assert.match(report.scenarios[0].explanation, /older version.*expected the draft to clear/)
+  }
+})

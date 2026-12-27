@@ -27,6 +27,9 @@ const escape = value => String(value).replace(/[&<>"']/g, character =>
 function explain(row, expected, results = []) {
   if (row.status === 'setup-error') return 'DraftCrash could not verify the starting draft. Check the editor setup.'
   if (row.status === 'unverified') return 'DraftCrash could not confirm what came back. Try this check again.'
+  if (expected === false && row.fields?.some(field => field.previousVersion)) {
+    return 'An older version returned even though you expected the draft to clear. Check whether earlier edits should also be removed.'
+  }
   if (row.name === 'rapidEdits' && row.fields?.some(field => field.previousVersion)) {
     return 'Possible bug. The first edit came back instead of the second. Check whether a slow save overwrote the latest change.'
   }
