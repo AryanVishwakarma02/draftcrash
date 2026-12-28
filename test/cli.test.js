@@ -92,3 +92,27 @@ test('CLI rejects extra file arguments before opening a target or comparing the 
     await assert.rejects(run(process.execPath, args), error => error.code === 2 && /Usage: npm run/.test(error.stderr))
   }
 })
+
+test('benchmark rejects unauthorized control saves even when a local copy survives', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'draftcrash-control-'))
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  t.after(() => rm(folder, { recursive: true, force: true }))
+  const module = new URL('../demo/benchmark.js', import.meta.url)
+  const source = `
+    import { benchmark } from '${module}'
+    await benchmark({ name: 'control', url: '${url}/healthy', selector: '#draft', savePath: '/api/draft',
+      async showEditor(page) {
+        await page.route('**/api/draft', route => route.fulfill({ status: 401, body: '{}' }))
+      },
+      async saveDraft(page) {
+        await page.evaluate(() => fetch('/api/draft', { method: 'POST' }).then(r => r.status))
+      }
+    }, { checks: ['reload'], settleMs: 0, restoreMs: 300 })
+  `
+  await assert.rejects(run(process.execPath, ['--input-type=module', '-e', source], { cwd: folder }),
+    error => error.code === 1 && /POST 401/.test(error.stdout))
+  const report = JSON.parse(await readFile(join(folder, 'reports',
+    (process.env.DRAFTCRASH_BROWSER ?? 'chromium') + '-control.json'), 'utf8'))
+  assert.equal(report.scenarios[0].status, 'unverified')
+})

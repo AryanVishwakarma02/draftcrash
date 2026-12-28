@@ -337,7 +337,10 @@ test('concurrent edits expose whole-form overwrites across tabs', async t => {
     checks: ['simultaneousEdits'], settleMs: 100, restoreMs: 500 }
   await assert.rejects(audit({ ...config, selectors: ['#draft'] }), /exactly two/)
   const writers = []
-  const [healthy] = await audit({ ...config, saveDraft(page) { writers.push(page) } })
+  const [healthy] = await audit({ ...config, saveDraft(page, check) {
+    assert.equal(check, 'simultaneousEdits')
+    writers.push(page)
+  } })
   assert.equal(writers.length, 3)
   assert.equal(writers[0], writers[1])
   assert.notEqual(writers[1], writers[2])

@@ -48,7 +48,7 @@ export async function benchmark(app, { checks, settleMs, restoreMs }) {
       await page.context().clearCookies()
       return signIn(page, url)
     } : undefined,
-    saveDraft: app.saveDraft && (async page => {
+    saveDraft: app.saveDraft && (async (page, check) => {
       const [response] = await Promise.all([
         page.waitForResponse(response =>
           new URL(response.url()).pathname === app.savePath &&
@@ -56,7 +56,8 @@ export async function benchmark(app, { checks, settleMs, restoreMs }) {
         app.saveDraft(page),
       ])
       console.log(app.name, response.request().method(), response.status())
-      if (!response.ok() && response.status() !== 401) throw new Error('Unexpected save response')
+      const expected = check === 'sessionExpired' ? 401 : check === 'saveFailure' ? 503 : undefined
+      if (expected ? response.status() !== expected : !response.ok()) throw new Error('Unexpected save response')
     }),
     launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
     openDraft: safari ? undefined : async (page, url) => {

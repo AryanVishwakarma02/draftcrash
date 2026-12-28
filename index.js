@@ -104,11 +104,11 @@ async function sharedTabs(page, context, url, fields, settleMs, restoreMs, showE
   nextEdit(fields)
   if (simultaneous) {
     await Promise.all([writeDraft(page, [fields[0]]), writeDraft(newer, [fields[1]])])
-    if (saveDraft) await Promise.all([saveDraft(page), saveDraft(newer)])
+    if (saveDraft) await Promise.all([saveDraft(page, 'simultaneousEdits'), saveDraft(newer, 'simultaneousEdits')])
     await newer.waitForTimeout(settleMs)
   } else {
     await writeDraft(newer, fields)
-    await saveDraft?.(newer)
+    await saveDraft?.(newer, 'staleTab')
     await newer.waitForTimeout(settleMs)
     await page.goto('about:blank')
     await page.close()
@@ -324,7 +324,7 @@ export async function audit({
           await writeDraft(page, fields)
         }
         populated = true
-        await saveDraft?.(page)
+        await saveDraft?.(page, name)
         await page.waitForTimeout(settleMs)
         if (failure) {
           await stopIntercepting()
