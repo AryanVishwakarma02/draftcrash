@@ -521,3 +521,22 @@ test('sign-in rechecks the original edit without writing it again or masking a f
   assert.equal(failed.evidence.afterSignIn.status, 'unverified')
   assert.doesNotMatch(JSON.stringify(failed), /private login details/)
 })
+
+test('rich text recovery distinguishes changed whitespace and a replaced editor', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  for (const expected of ['lost', 'unverified']) {
+    let visits = 0
+    const [result] = await audit({ url: url + '/keyboard', selector: 'article', launchOptions,
+      checks: ['reload'], settleMs: 0, restoreMs: 250, async showEditor(page) {
+        if (++visits === 2) await page.locator('article').evaluate((editor, expected) => {
+          if (expected === 'lost') {
+            editor.style.whiteSpace = 'pre'
+            editor.innerText = editor.innerText.replace(' ', '  ')
+          } else editor.contentEditable = 'false'
+        }, expected)
+      } })
+    assert.equal(result.status, expected)
+  }
+})

@@ -19,7 +19,10 @@ async function readField(locator, field, options) {
   if (field.codeEditor) {
     return locator.evaluate(element => (element.CodeMirror ?? element.env?.editor)?.getValue() ?? null, undefined, options)
   }
-  if (field.editableRegion) return (await locator.innerText(options)).replaceAll('\u00a0', ' ')
+  if (field.editableRegion) {
+    return locator.evaluate(element => element.isContentEditable && element.hasAttribute('contenteditable')
+      ? element.innerText.replaceAll('\u00a0', ' ') : null, undefined, options)
+  }
   return locator.evaluate(element => {
     if (element instanceof HTMLTextAreaElement ||
         (element instanceof HTMLInputElement && ['text', 'search'].includes(element.type))) return element.value
@@ -78,11 +81,7 @@ async function writeDraft(page, fields) {
 }
 
 async function expectDraft(locator, field, timeout) {
-  if (field.editableRegion) {
-    await expect(locator).toHaveText(field.token, { useInnerText: true, timeout })
-  } else {
-    await expect.poll(() => readField(locator, field, { timeout }), { timeout }).toBe(field.token)
-  }
+  await expect.poll(() => readField(locator, field, { timeout }), { timeout }).toBe(field.token)
 }
 
 function nextEdit(fields) {
