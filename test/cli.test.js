@@ -85,3 +85,10 @@ test('invalid JSON errors exclude sensitive file contents', async t => {
       error.code === 2 && /JSON/.test(error.stderr) && !error.stderr.includes('private-token'))
   }
 })
+
+test('CLI rejects extra file arguments before opening a target or comparing the wrong reports', async () => {
+  const compare = fileURLToPath(new URL('../compare.js', import.meta.url))
+  for (const args of [[cli, 'one.json', 'two.json'], [compare], [compare, 'a', 'b', 'c']]) {
+    await assert.rejects(run(process.execPath, args), error => error.code === 2 && /Usage: npm run/.test(error.stderr))
+  }
+})

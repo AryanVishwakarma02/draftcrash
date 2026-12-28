@@ -42,6 +42,9 @@ async function snapshot(path) {
 }
 
 try {
+  if (process.argv.length < 3 || process.argv.length > 4) {
+    throw new Error('Usage: npm run compare -- baseline.json [current.json]')
+  }
   const baseline = await snapshot(process.argv[2])
   const current = await snapshot(process.argv[3] ?? 'reports/draftcrash.json')
   if (baseline.browser !== current.browser || baseline.restoreMs !== current.restoreMs ||

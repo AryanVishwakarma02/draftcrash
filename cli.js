@@ -3,6 +3,7 @@ import { audit } from './index.js'
 import { buildReport, renderReport, saveFinding } from './report.js'
 
 try {
+  if (process.argv.length > 3) throw new Error('Usage: npm run audit -- [config.json]')
   const config = JSON.parse(await readFile(process.argv[2] ?? 'draftcrash.json', 'utf8'))
   const results = await audit(config)
   const report = buildReport(results, config.browser, config.expectedRecovery)
