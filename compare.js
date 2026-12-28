@@ -7,6 +7,7 @@ async function snapshot(path) {
       !Array.isArray(report.scenarios) || !report.scenarios.length || report.scenarios.length !== report.scenarioCount) {
     throw new Error('Expected a CLI report with timing metadata')
   }
+  const outcomes = { pass: 0, partial: 0, lost: 0, unverified: 0, 'setup-error': 0 }
   const fields = new Map()
   const delays = new Set()
   const checks = new Set()
@@ -23,6 +24,7 @@ async function snapshot(path) {
     const recovered = row.fields.filter(field => field.status === 'pass').length
     const status = recovered === 0 ? 'lost' : recovered === row.fields.length ? 'pass' : 'partial'
     if (row.status !== status) throw new Error('Trial outcome conflicts with field evidence')
+    outcomes[status]++
     for (const [i, field] of row.fields.entries()) {
       const key = row.name + ' at ' + delay + ' ms, field ' + (i + 1)
       if (fields.has(key) || field.field !== i + 1 || !['pass', 'lost'].includes(field.status)) {
@@ -32,6 +34,10 @@ async function snapshot(path) {
     }
   }
   if (checks.size * delays.size !== report.scenarioCount) throw new Error('Incomplete timing sweep')
+  if (report.fullyRecovered !== outcomes.pass ||
+      Object.entries(outcomes).some(([status, count]) => report.totals?.[status] !== count)) {
+    throw new Error('Report totals conflict with trial outcomes')
+  }
   return { browser: report.browser, restoreMs: report.restoreMs, fields }
 }
 

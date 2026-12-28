@@ -35,6 +35,12 @@ test('CLI writes real browser reports and returns appropriate exit codes', async
     await assert.rejects(check('healthy.json', 'broken.json'), error =>
       error.code === 1 && error.stdout.includes('reload at 0 ms, field 1'))
     await check('broken.json', 'healthy.json')
+    const baseline = JSON.parse(await readFile(join(folder, 'healthy.json'), 'utf8'))
+    for (const changes of [{ fullyRecovered: 0 }, { totals: { ...baseline.totals, lost: 1 } }]) {
+      await writeFile(join(folder, 'inconsistent.json'), JSON.stringify({ ...baseline, ...changes }))
+      await assert.rejects(check('healthy.json', 'inconsistent.json'), error =>
+        error.code === 2 && /totals conflict/.test(error.stderr))
+    }
     const sweep = { url: url + '/healthy', selector: '#draft', checks: ['reload'],
       settleMs: [100, 0], launchOptions }
     await writeFile(join(folder, 'draftcrash.json'), JSON.stringify(sweep))
