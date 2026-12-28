@@ -350,7 +350,7 @@ export async function audit({
         }
         await showEditor?.(page)
         const result = { ...trial, ...await checkFields(page, fields, restoreMs) }
-        if (name === 'sessionExpired' && signInAgain && ['lost', 'partial'].includes(result.status)) {
+        if (name === 'sessionExpired' && signInAgain && result.status !== 'pass') {
           evidence.afterSignIn = { status: 'unverified' }
           try {
             requireSuccessfulNavigation(await signInAgain(page, url))

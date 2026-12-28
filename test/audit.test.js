@@ -525,6 +525,14 @@ test('sign-in rechecks the original edit without writing it again or masking a f
   const html = renderReport(buildReport([row]))
   assert.match(html, /Recovered after sign-in/)
   assert.doesNotMatch(html, /DraftCrash test|signed-in/)
+  let visits = 0
+  const [login] = await audit({ ...config, async showEditor(page) {
+    if (++visits === 2) await page.locator('#draft').evaluate(el => {
+      el.outerHTML = '<input type="password" id="draft">'
+    })
+  }, signInAgain: (page, target) => page.goto(target + '?signed-in') })
+  assert.equal(login.status, 'unverified')
+  assert.equal(login.evidence.afterSignIn.status, 'pass')
   const [failed] = await audit({ ...config, signInAgain() { throw new Error('private login details') } })
   assert.equal(failed.status, 'lost')
   assert.equal(failed.evidence.afterSignIn.status, 'unverified')
