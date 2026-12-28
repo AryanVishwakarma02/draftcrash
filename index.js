@@ -302,6 +302,10 @@ export async function audit({
           field.codeEditor = kind === 'code'
           field.editableRegion = kind === 'editor'
         }
+        if (fields.length > 1) {
+          const targets = fields.map(field => field.locate(page)).reduce((all, locator) => all.or(locator))
+          if (await targets.count() !== fields.length) throw new Error('Expected distinct editor elements')
+        }
         const original = page.url()
         const linkSetting = name === 'reopen' && await page.evaluate(() =>
           [...document.querySelectorAll('input[type=checkbox]:checked')].some(box =>

@@ -49,10 +49,13 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
   // Resolve again on every poll because editors may replace their DOM during hydration.
   function snapshot(writing) {
     return driver.executeScript(function (selectors, tokens, writing) {
+      const seen = new Set()
       return selectors.map((selector, index) => {
         const matches = document.querySelectorAll(selector)
         if (matches.length !== 1) return null
         const el = matches[0]
+        if (seen.has(el)) return null
+        seen.add(el)
         if (el.matches('.monaco-editor[data-uri]')) {
           const model = window.monaco?.editor.getModels().find(m => m.uri.toString() === el.dataset.uri)
           if (!model) return null
