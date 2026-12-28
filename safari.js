@@ -64,6 +64,8 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
         }
         const editable = el.isContentEditable && el.hasAttribute('contenteditable')
         if (!editable && !el.matches('textarea,input:not([type]),input[type=text],input[type=search]')) return null
+        if (writing && !editable && (el.matches(':disabled') || el.readOnly ||
+            (el.maxLength >= 0 && el.maxLength < tokens[index].length))) return null
         if (writing) return el
         const value = editable ? el.innerText.replaceAll('\u00a0', ' ') : el.value
         return value === tokens[index] ? 'pass' : 'lost'

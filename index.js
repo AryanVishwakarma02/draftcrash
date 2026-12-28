@@ -289,14 +289,17 @@ export async function audit({
         await showEditor?.(page)
         for (const field of fields) {
           const locator = field.locate(page)
-          const kind = await locator.evaluate(element => {
-            if (element instanceof HTMLInputElement) return ['text', 'search'].includes(element.type) ? 'input' : null
-            if (element instanceof HTMLTextAreaElement) return 'input'
+          const kind = await locator.evaluate((element, length) => {
+            if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+              if (element.matches(':disabled') || element.readOnly || (element.maxLength >= 0 && element.maxLength < length)) return null
+              if (element instanceof HTMLTextAreaElement || ['text', 'search'].includes(element.type)) return 'input'
+              return null
+            }
             if (element.matches('.monaco-editor') && element.querySelector('textarea.inputarea, .native-edit-context')) return 'monaco'
             if (element.matches('.ace_editor') && element.env?.editor) return 'code'
             if (element.matches('.CodeMirror') && element.CodeMirror) return 'code'
             if (element.isContentEditable && element.hasAttribute('contenteditable')) return 'editor'
-          })
+          }, field.token.length)
           if (!kind) throw new Error('Unsupported draft field')
           field.monaco = kind === 'monaco'
           field.codeEditor = kind === 'code'

@@ -589,3 +589,20 @@ test('different selectors for one draft are rejected before the first write', as
   assert.equal(row.status, 'setup-error')
   assert.equal(writes, 0)
 })
+
+test('a constrained sibling stops setup before autosave can change another field', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  let writes = 0
+  const [row] = await audit({ url: url + '/healthy', selectors: ['#draft', '#notes'], launchOptions,
+    checks: ['reload'], settleMs: 0, async showEditor(page) {
+      page.on('console', message => { if (message.text() === 'changed') writes++ })
+      await page.evaluate(() => {
+        document.querySelector('#notes').maxLength = 10
+        document.querySelector('#draft').oninput = () => console.log('changed')
+      })
+    } })
+  assert.equal(row.status, 'setup-error')
+  assert.equal(writes, 0)
+})
