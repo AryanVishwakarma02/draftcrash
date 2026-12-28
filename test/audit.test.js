@@ -484,6 +484,12 @@ test('manual saves run inside the interruption window and override button guesse
   const explanation = buildReport(results).scenarios[1].explanation
   assert.match(explanation, /401/)
   assert.doesNotMatch(explanation, /checkpoint/i)
+  const [manual] = await audit({ ...config, checks: ['reload'], async saveDraft(page) {
+    await page.evaluate(() => fetch('/api/draft', { method: 'POST' }).then(response => response.status))
+  } })
+  assert.equal(manual.status, 'lost')
+  assert.equal(manual.saveClue, undefined)
+  assert.doesNotMatch(buildReport([manual]).scenarios[0].explanation, /left before using/)
   const [failed] = await audit({ ...config, checks: ['sessionExpired'], async saveDraft(page) {
     await config.saveDraft(page)
     throw new Error('Editor closed after rejection')

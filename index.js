@@ -368,6 +368,7 @@ export async function audit({
         }
         if (['lost', 'partial'].includes(result.status) && !['staleTab', 'simultaneousEdits', 'offlineEdit'].includes(name)) {
           recordSaveClue(result, before, after)
+          if (saveDraft && result.saveClue !== 'newConfirmation') delete result.saveClue
         }
         if (failure) result.evidence = evidence
         results.push(result)
