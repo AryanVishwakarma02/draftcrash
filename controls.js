@@ -1,7 +1,8 @@
 export function saveControls() {
   const labels = new Set()
   for (const element of document.querySelectorAll('button, [role="button"], jp-button, output, [role="status"], [aria-live="polite"]')) {
-    if (!element.getClientRects().length || getComputedStyle(element).visibility !== 'visible') continue
+    if (!element.getClientRects().length || getComputedStyle(element).visibility !== 'visible' ||
+        element.checkVisibility?.({ opacityProperty: true }) === false) continue
     const label = element.getAttribute('aria-label') || element.innerText || ''
     labels.add(label.trim().toLowerCase())
   }

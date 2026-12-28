@@ -546,3 +546,21 @@ test('rich text recovery distinguishes changed whitespace and a replaced editor'
     assert.equal(result.status, expected)
   }
 })
+
+test('a transparent status inside a hidden panel cannot confirm a lost draft', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
+  const [row] = await audit({ url: url + '/broken', selector: '#draft', launchOptions,
+    checks: ['reload'], settleMs: 0, restoreMs: 200, async showEditor(page) {
+      await page.evaluate(() => {
+        const panel = document.createElement('div')
+        panel.style.opacity = '0'
+        panel.append(document.querySelector('#state'))
+        document.body.append(panel)
+        document.querySelector('#draft').oninput = () => { panel.firstChild.textContent = 'Saved' }
+      })
+    } })
+  assert.equal(row.status, 'lost')
+  assert.equal(row.saveClue, undefined)
+})
