@@ -18,7 +18,7 @@ test('CLI writes real browser reports and returns appropriate exit codes', async
     const launchOptions = process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}
     for (const [path, status, expectedExit] of [['healthy', 'pass', 0], ['broken', 'lost', 1]]) {
       const config = { url: url + '/' + path, selector: '#draft', checks: ['reload'],
-        settleMs: 0, restoreMs: 100, launchOptions }
+        settleMs: 0, restoreMs: 100 }
       await writeFile(join(folder, 'draftcrash.json'), JSON.stringify(config))
       const exit = await run(process.execPath, [cli], { cwd: folder }).then(() => 0, error => error.code)
       assert.equal(exit, expectedExit)
@@ -30,6 +30,9 @@ test('CLI writes real browser reports and returns appropriate exit codes', async
       assert.match(html, /Scenario evidence/)
       assert.doesNotMatch(html, /DraftCrash test/)
     }
+    await assert.rejects(run(process.execPath, [cli], { cwd: folder,
+      env: { ...process.env, DRAFTCRASH_BROWSER: 'firefox', BROWSER_CHANNEL: 'msedge' } }),
+      error => error.code === 2 && /channels require Chromium/.test(error.stderr))
     const compare = fileURLToPath(new URL('../compare.js', import.meta.url))
     const check = (...paths) => run(process.execPath, [compare, ...paths], { cwd: folder })
     await assert.rejects(check('healthy.json', 'broken.json'), error =>
@@ -44,7 +47,8 @@ test('CLI writes real browser reports and returns appropriate exit codes', async
     const sweep = { url: url + '/healthy', selector: '#draft', checks: ['reload'],
       settleMs: [100, 0], launchOptions }
     await writeFile(join(folder, 'draftcrash.json'), JSON.stringify(sweep))
-    await run(process.execPath, [cli], { cwd: folder })
+    await run(process.execPath, [cli], { cwd: folder,
+      env: { ...process.env, BROWSER_CHANNEL: 'ignored-when-configured' } })
     const comparison = JSON.parse(await readFile(join(folder, 'reports/draftcrash.json'), 'utf8'))
     assert.deepEqual(comparison.scenarios.map(row => row.settleMs), [100, 0])
     await check('reports/draftcrash.json')

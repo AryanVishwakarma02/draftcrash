@@ -5,6 +5,9 @@ import { buildReport, renderReport, saveFinding } from './report.js'
 try {
   if (process.argv.length > 3) throw new Error('Usage: npm run audit -- [config.json]')
   const config = JSON.parse(await readFile(process.argv[2] ?? 'draftcrash.json', 'utf8'))
+  if (process.env.BROWSER_CHANNEL && config.launchOptions === undefined) {
+    config.launchOptions = { channel: process.env.BROWSER_CHANNEL }
+  }
   const results = await audit(config)
   const report = buildReport(results, config.browser, config.expectedRecovery)
   report.restoreMs = config.restoreMs ?? 1500

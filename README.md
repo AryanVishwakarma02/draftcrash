@@ -51,7 +51,7 @@ Add `"expectedRecovery": { "reload": true, "reopen": false }` to the audit JSON 
 
 ## Choose a browser
 
-Run `npx playwright install firefox webkit` and set `"browser": "firefox"` or `"browser": "webkit"` in your JSON file. Chromium is the default. The CLI, demo, benchmarks and tests also accept the `DRAFTCRASH_BROWSER` environment variable. Explicit JSON settings win. Clear `BROWSER_CHANNEL` when switching away from Chromium. Reports record the selected engine.
+Run `npx playwright install firefox webkit` and set `"browser": "firefox"` or `"browser": "webkit"` in your JSON file. Chromium is the default. The CLI, demo, benchmarks and tests also accept the `DRAFTCRASH_BROWSER` environment variable. Set `BROWSER_CHANNEL=msedge` to run the CLI with installed Edge. Explicit JSON `browser` and `launchOptions` settings take precedence over their environment defaults. Clear `BROWSER_CHANNEL` when switching away from Chromium. Reports record the selected engine.
 
 Firefox can restore form values itself on reload. The demo disables this on its text areas to isolate app storage. Real audits leave the page settings intact, so a pass measures what the user gets back regardless of which layer restored it.
 
