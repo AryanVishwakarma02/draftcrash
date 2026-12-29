@@ -202,7 +202,7 @@ function fieldStatus(fields) {
 }
 
 export async function audit({
-  url, selector, selectors = [selector], frameSelector, settleMs: timing = 500, restoreMs = 1500,
+  url, selector, selectors, frameSelector, settleMs: timing = 500, restoreMs = 1500,
   openDraft, showEditor, saveDraft, signInAgain, browser: engine = process.env.DRAFTCRASH_BROWSER ?? 'chromium',
   expectedRecovery = {}, savePath, savedSelector, checks = engine === 'safari' ? ['reload'] : Object.keys(scenarios), launchOptions = {},
 }) {
@@ -210,6 +210,8 @@ export async function audit({
   if (frameSelector !== undefined && (typeof frameSelector !== 'string' || !frameSelector.trim())) {
     throw new Error('frameSelector must identify an iframe')
   }
+  if (selector !== undefined && selectors !== undefined) throw new Error('Use selector or selectors, not both')
+  if (selectors === undefined) selectors = [selector]
   if (!Array.isArray(selectors) || !selectors.length || selectors.length > 20 ||
       new Set(selectors).size !== selectors.length ||
       selectors.some(value => typeof value !== 'string' || !value.trim())) {

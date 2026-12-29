@@ -618,3 +618,8 @@ test('second edits fit the same length limit as the shared starting draft', asyn
     } })
   assert.deepEqual(rows.map(row => row.status), ['pass', 'pass'])
 })
+
+test('rejects conflicting field lists before opening the editor', async () => {
+  await assert.rejects(audit({ url: 'http://localhost', selector: '#draft', selectors: ['#other'] }),
+    /selector or selectors/)
+})
