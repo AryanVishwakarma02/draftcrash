@@ -27,6 +27,13 @@ const escape = value => String(value).replace(/[&<>"']/g, character =>
 function explain(row, expected, results = []) {
   if (row.status === 'setup-error') return 'DraftCrash could not verify the starting draft. Check the editor setup.'
   if (row.sharedDraft === false) return 'The second tab could not verify the starting draft. DraftCrash stopped before making competing edits. Check that both tabs open the same saved draft.'
+  const newConfirmation = row.saveClue === 'newConfirmation' ||
+    (row.evidence?.savedVisible && !row.evidence.alreadyVisible && row.status !== 'pass')
+  if (row.evidence?.afterSignIn?.status === 'pass') {
+    if (row.status === 'unverified') return 'The first reload could not be checked. Every edit was present after sign-in.'
+    const warning = expected === true || newConfirmation ? 'Possible bug. ' : ''
+    return warning + 'The first reload missed some or all edits. Every edit was present after sign-in. The counts describe the first reload.'
+  }
   if (row.status === 'unverified') return 'DraftCrash could not confirm what came back. Try this check again.'
   if (expected === false && row.fields?.some(field => field.previousVersion)) {
     return 'An older version returned even though you expected the draft to clear. Check whether earlier edits should also be removed.'
@@ -35,7 +42,7 @@ function explain(row, expected, results = []) {
     return 'Possible bug. The first edit came back instead of the second. Check whether a slow save overwrote the latest change.'
   }
   if (row.name === 'staleTab' && row.fields?.some(field => field.previousVersion)) return 'Possible bug. After the older tab closed, an earlier version replaced the latest edit.'
-  if (row.saveClue === 'newConfirmation' || (row.evidence?.savedVisible && !row.evidence.alreadyVisible && row.status !== 'pass')) {
+  if (newConfirmation) {
     return 'Possible bug. A save confirmation appeared after editing, but some or all of the latest text was missing.'
   }
   if (row.name === 'simultaneousEdits' && row.fields?.some(field => field.previousVersion)) {
@@ -90,7 +97,7 @@ export function saveFinding({ name, evidence, status, fields }) {
   }
   if (evidence.alreadyVisible) return summary + ' The save indicator was already visible before typing. It may refer to an earlier edit.'
   if (evidence.savedVisible && (status === 'lost' || fields?.some(field => field.status === 'lost'))) {
-    return summary + ' The editor showed “Saved” before reload, but draft text was lost. Check the response status before confirming a save.'
+    return summary + ' The editor showed “Saved” before reload, but the first check found missing text. Check the response status before confirming a save.'
   }
   if (evidence.savedVisible) return summary + ' The saved indicator was visible before reload.'
   if (evidence.savedVisible === false) return summary + ' The saved indicator was absent before reload.'

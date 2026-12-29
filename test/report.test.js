@@ -25,7 +25,7 @@ test('reports false saved indicators only with observed loss', () => {
   const evidence = { rejected: 1, savedVisible: true }
   const render = (status, detail) => renderReport(buildReport([{ name: 'saveFailure', status, evidence: detail }]))
   assert.match(render('lost', evidence), /editor showed “Saved” before reload/)
-  assert.doesNotMatch(render('pass', evidence), /draft text was lost/)
+  assert.doesNotMatch(render('pass', evidence), /first check found missing text/)
   assert.match(render('unverified', { rejected: 0 }), /No matching save request/)
 })
 
@@ -86,5 +86,16 @@ test('a sign-in follow-up keeps the original save indicator evidence', () => {
     const html = renderReport(buildReport([{ name: 'sessionExpired', status: 'lost', evidence }]))
     assert.match(html, /came back after signing in again/)
     assert.match(html, alreadyVisible ? /already visible/ : /editor showed “Saved” before reload/)
+    assert.match(html, /Every edit was present after sign-in.*counts describe the first reload/)
+    assert.doesNotMatch(html, /draft text was lost|Check whether the app offers a local backup/)
+    assert.equal(html.includes('Possible bug'), !alreadyVisible)
   }
+})
+
+test('a blocked reload stays unverified when signing in restores the draft', () => {
+  const row = { name: 'sessionExpired', status: 'unverified', evidence: { rejected: 1, afterSignIn: { status: 'pass' } } }
+  const report = buildReport([row])
+  assert.equal(report.totals.unverified, 1)
+  assert.equal(report.fullyRecovered, 0)
+  assert.match(report.scenarios[0].explanation, /first reload could not be checked.*present after sign-in/)
 })
