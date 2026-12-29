@@ -11,23 +11,21 @@ function requireSuccessfulNavigation(response) {
   if (!response?.ok()) throw new Error('Document navigation did not return a successful HTTP status')
 }
 
-async function readField(locator, field, options) {
-  if (field.monaco) {
-    // shortcut: only the visible single-line probe, use a model API for longer documents.
-    return (await locator.locator('.view-lines').innerText(options)).replaceAll('\u00a0', ' ')
-  }
-  if (field.codeEditor) {
-    return locator.evaluate(element => (element.CodeMirror ?? element.env?.editor)?.getValue() ?? null, undefined, options)
-  }
-  if (field.editableRegion) {
-    return locator.evaluate(element => element.isContentEditable && element.hasAttribute('contenteditable')
-      ? element.innerText.replaceAll('\u00a0', ' ') : null, undefined, options)
-  }
-  return locator.evaluate(element => {
+function readField(page, field) {
+  const root = field.locate(page)
+  const target = field.kind === 'monaco' ? root.locator('.view-lines') : root
+  // Sample without waiting for missing selectors. The recovery loop owns the deadline.
+  return target.evaluateAll((elements, kind) => {
+    if (elements.length !== 1) return null
+    const [element] = elements
+    if (kind === 'code') return (element.CodeMirror ?? element.env?.editor)?.getValue() ?? null
+    if (kind === 'editor' && !(element.isContentEditable && element.hasAttribute('contenteditable'))) return null
+    // shortcut: only the visible single-line Monaco probe, use a model API for longer documents.
+    if (kind === 'editor' || kind === 'monaco') return element.innerText.replaceAll('\u00a0', ' ')
     if (element instanceof HTMLTextAreaElement ||
         (element instanceof HTMLInputElement && ['text', 'search'].includes(element.type))) return element.value
     return null
-  }, undefined, options)
+  }, field.kind)
 }
 
 async function linkRestoresDraft(page, updated, fields, restoreMs, showEditor) {
@@ -45,7 +43,7 @@ async function linkRestoresDraft(page, updated, fields, restoreMs, showEditor) {
 async function writeDraft(page, fields) {
   for (const field of fields) {
     const locator = field.locate(page)
-    if (field.monaco) {
+    if (field.kind === 'monaco') {
       const input = locator.locator('textarea.inputarea, .native-edit-context')
       // WebKit can leave the existing Monaco text unselected with Control+A.
       if (process.platform === 'darwin') await input.press('Meta+a')
@@ -54,7 +52,7 @@ async function writeDraft(page, fields) {
         await input.press('Control+Shift+End')
       }
       await page.keyboard.insertText(field.token)
-    } else if (field.codeEditor) {
+    } else if (field.kind === 'code') {
       await locator.evaluate(element => {
         const editor = element.CodeMirror ?? element.env.editor
         editor.focus()
@@ -62,7 +60,7 @@ async function writeDraft(page, fields) {
       })
       await page.keyboard.press('ControlOrMeta+a')
       await page.keyboard.insertText(field.token)
-    } else if (field.editableRegion) {
+    } else if (field.kind === 'editor') {
       // Editors such as ZenPen persist on keyup.
       await locator.fill('')
       await locator.pressSequentially(field.token)
@@ -71,16 +69,12 @@ async function writeDraft(page, fields) {
     }
   }
   for (const field of fields) {
-    if (field.monaco) {
-      await expectDraft(field.locate(page), field, 1500)
-    } else if (await readField(field.locate(page), field) !== field.token) {
+    if (field.kind === 'monaco') {
+      await expect.poll(() => readField(page, field), { timeout: 1500 }).toBe(field.token)
+    } else if (await readField(page, field) !== field.token) {
       throw new Error('Synthetic input did not match the expected value')
     }
   }
-}
-
-async function expectDraft(locator, field, timeout) {
-  await expect.poll(() => readField(locator, field, { timeout }), { timeout }).toBe(field.token)
 }
 
 const draftToken = () => 'DraftCrash test ' + randomUUID()
@@ -178,7 +172,7 @@ async function checkFields(page, fields, restoreMs) {
   const deadline = Date.now() + restoreMs
   while (true) {
     const fieldResults = await Promise.all(fields.map(async (field, index) => {
-      const restored = await readField(field.locate(page), field, { timeout: 500 }).catch(() => null)
+      const restored = await readField(page, field).catch(() => null)
       if (field.previous && restored === field.previous) {
         return { field: index + 1, status: 'lost', previousVersion: true }
       }
@@ -302,9 +296,7 @@ export async function audit({
             if (element.isContentEditable && element.hasAttribute('contenteditable')) return 'editor'
           }, field.token.length)
           if (!kind) throw new Error('Unsupported draft field')
-          field.monaco = kind === 'monaco'
-          field.codeEditor = kind === 'code'
-          field.editableRegion = kind === 'editor'
+          field.kind = kind
         }
         if (fields.length > 1) {
           const targets = fields.map(field => field.locate(page)).reduce((all, locator) => all.or(locator))

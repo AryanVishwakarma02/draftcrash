@@ -675,3 +675,19 @@ test('tab checks stop if opening another tab clears the first editor', async t =
   assert.deepEqual(rows.map(row => [row.status, row.sharedDraft]), [['unverified', false], ['unverified', false]])
   assert.deepEqual(saves, ['staleTab', 'simultaneousEdits'])
 })
+
+test('a missing field cannot extend the recovery window while waiting for its selector', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  let visits = 0
+  const [row] = await audit({ url: url + '/healthy', selector: '#draft',
+    launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
+    checks: ['reload'], settleMs: 0, restoreMs: 50, async showEditor(page) {
+      if (++visits === 2) await page.evaluate(() => {
+        const field = document.querySelector('#draft')
+        field.remove()
+        setTimeout(() => document.body.append(field), 250)
+      })
+    } })
+  assert.equal(row.status, 'unverified')
+})
