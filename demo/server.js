@@ -43,6 +43,9 @@ export async function startDemo() {
       else root.env = { editor };
     }
   }
+  if (location.pathname === '/nested') {
+    document.body.insertAdjacentHTML('beforeend', '<article contenteditable="true"><p contenteditable="true">Existing draft</p></article>');
+  }
   if (location.pathname === '/keyboard') {
     const editor = document.createElement('article');
     editor.contentEditable = 'true';

@@ -31,7 +31,7 @@ Create draftcrash.json:
 }
 ```
 
-For a multi-field audit, replace `"selector": "#draft"` with `"selectors": ["#draft", "#notes"]`. Fields are reported by their 1-based index, and mixed recovery is marked partial. Optionally set "checks" to an array such as ["reload", "reopen"] to run only selected scenarios. Run npm run audit. The CLI saves a versioned JSON report in reports/draftcrash.json, with scenario outcomes and per-field evidence. Open reports/draftcrash.html for a filterable visual report that works offline. The command exits 1 if any scenario fails or cannot be verified and 2 for configuration or execution errors.
+For a multi-field audit, replace `"selector": "#draft"` with `"selectors": ["#draft", "#notes"]`. Select separate editors. Selecting the same element twice or an editor inside another selected editor stops the check before typing. Fields are reported by their 1-based index, and mixed recovery is marked partial. Optionally set "checks" to an array such as ["reload", "reopen"] to run only selected scenarios. Run npm run audit. The CLI saves a versioned JSON report in reports/draftcrash.json, with scenario outcomes and per-field evidence. Open reports/draftcrash.html for a filterable visual report that works offline. The command exits 1 if any scenario fails or cannot be verified and 2 for configuration or execution errors.
 
 ### Compare against a baseline in CI
 

@@ -24,6 +24,7 @@ if (process.env.DRAFTCRASH_SAFARI === '1') {
       ['/broken', ['#draft'], 'lost'],
       ['/healthy', ['#draft', '#password'], 'setup-error'],
       ['/healthy', ['#draft', 'textarea#draft'], 'setup-error'],
+      ['/nested', ['article', 'article p'], 'setup-error'],
     ]) {
       t.diagnostic('Running ' + path)
       const results = await audit({ ...config, url: url + path, selectors, frameSelector, checks: ['reload', 'reopen'] })

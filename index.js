@@ -306,7 +306,10 @@ export async function audit({
         }
         if (fields.length > 1) {
           const targets = fields.map(field => field.locate(page)).reduce((all, locator) => all.or(locator))
-          if (await targets.count() !== fields.length) throw new Error('Expected distinct editor elements')
+          const separate = await targets.evaluateAll((elements, count) => {
+            return elements.length === count && elements.every(el => !elements.some(other => other !== el && el.contains(other)))
+          }, fields.length)
+          if (!separate) throw new Error('Expected separate editor elements')
         }
         const original = page.url()
         const linkSetting = name === 'reopen' && await page.evaluate(() =>
