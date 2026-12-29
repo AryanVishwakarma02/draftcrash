@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { buildReport } from '../report.js'
 import { startDemo } from '../demo/server.js'
 
 const run = promisify(execFile)
@@ -71,10 +72,16 @@ test('comparison rejects conflicting field evidence and incomplete sweeps', asyn
   const compare = fileURLToPath(new URL('../compare.js', import.meta.url))
   const path = join(dir, 'report.json')
   const row = { name: 'reload', status: 'pass', settleMs: 0, fields: [{ field: 1, status: 'pass' }] }
+  const untimed = { ...row }
+  delete untimed.settleMs
   for (const scenarios of [[{ ...row, status: 'lost' }], [row, { ...row, name: 'reopen', settleMs: 50 }],
-    [{ ...row, name: null }], [{ ...row, settleMs: 31000 }]]) {
-    await writeFile(path, JSON.stringify({ schemaVersion: 1, browser: 'chromium', restoreMs: 500,
-      scenarios, scenarioCount: scenarios.length }))
+    [{ ...row, name: null }], [{ ...row, settleMs: 31000 }], [untimed],
+    Array.from({ length: 11 }, (_, settleMs) => ({ ...row, settleMs }))]) {
+    await writeFile(path, JSON.stringify({ ...buildReport(scenarios, 'chromium'), restoreMs: 500 }))
+    await assert.rejects(run(process.execPath, [compare, path, path]), { code: 2 })
+  }
+  for (const scenarios of [[row], [row, untimed]]) {
+    await writeFile(path, JSON.stringify({ ...buildReport(scenarios, 'chromium'), restoreMs: 500, settleMs: 100 }))
     await assert.rejects(run(process.execPath, [compare, path, path]), { code: 2 })
   }
 })

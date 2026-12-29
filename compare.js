@@ -12,7 +12,10 @@ async function snapshot(path) {
   const delays = new Set()
   const checks = new Set()
   for (const row of report.scenarios) {
-    const delay = Object.hasOwn(row, 'settleMs') ? row.settleMs : report.settleMs
+    if (Object.hasOwn(row, 'settleMs') === Object.hasOwn(report, 'settleMs')) {
+      throw new Error('Expected a single report delay or a delay on every trial')
+    }
+    const delay = row.settleMs ?? report.settleMs
     if (typeof row.name !== 'string' || !/^[a-zA-Z]+$/.test(row.name) ||
         !Number.isFinite(delay) || delay < 0 || delay > 30000 ||
         !Array.isArray(row.fields) || !row.fields.length || row.fields.length > 20 ||
@@ -33,7 +36,7 @@ async function snapshot(path) {
       fields.set(key, field.status)
     }
   }
-  if (checks.size * delays.size !== report.scenarioCount) throw new Error('Incomplete timing sweep')
+  if (delays.size > 10 || checks.size * delays.size !== report.scenarioCount) throw new Error('Invalid timing sweep')
   if (report.fullyRecovered !== outcomes.pass ||
       Object.entries(outcomes).some(([status, count]) => report.totals?.[status] !== count)) {
     throw new Error('Report totals conflict with trial outcomes')
