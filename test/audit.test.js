@@ -623,3 +623,24 @@ test('rejects conflicting field lists before opening the editor', async () => {
   await assert.rejects(audit({ url: 'http://localhost', selector: '#draft', selectors: ['#other'] }),
     /selector or selectors/)
 })
+
+test('two fields must recover together before the trial can pass', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  let visits = 0
+  const [row] = await audit({ url: url + '/healthy', selectors: ['#draft', '#notes'],
+    launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
+    checks: ['reload'], settleMs: 0, restoreMs: 700, async showEditor(page) {
+      if (++visits === 2) await page.evaluate(() => {
+        const notes = document.querySelector('#notes')
+        const saved = notes.value
+        notes.value = ''
+        setTimeout(() => {
+          document.querySelector('#draft').value = ''
+          notes.value = saved
+        }, 200)
+      })
+    } })
+  assert.equal(row.status, 'partial')
+  assert.deepEqual(row.fields.map(field => field.status), ['lost', 'pass'])
+})

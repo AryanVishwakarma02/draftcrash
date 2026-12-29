@@ -35,8 +35,7 @@ async function linkRestoresDraft(page, updated, fields, restoreMs, showEditor) {
     await page.goto('about:blank')
     requireSuccessfulNavigation(await page.goto(updated))
     await showEditor?.(page)
-    await Promise.all(fields.map(field => expectDraft(field.locate(page), field, restoreMs)))
-    return true
+    return (await checkFields(page, fields, restoreMs)).status === 'pass'
   } catch {
     // An inconclusive link check must preserve the original trial.
     return false
@@ -98,11 +97,7 @@ async function sharedTabs(page, context, url, fields, settleMs, restoreMs, showE
   requireSuccessfulNavigation(await newer.goto(url))
   await showEditor?.(newer)
   // Verify the tabs share the same draft before testing overwrite behavior.
-  try {
-    await Promise.all(fields.map(field => expectDraft(field.locate(newer), field, restoreMs)))
-  } catch {
-    return null
-  }
+  if ((await checkFields(newer, fields, restoreMs)).status !== 'pass') return null
   nextEdit(fields)
   if (simultaneous) {
     await Promise.all([writeDraft(page, [fields[0]]), writeDraft(newer, [fields[1]])])
@@ -178,20 +173,20 @@ async function interceptSaves(page, path, evidence, expired) {
 }
 
 async function checkFields(page, fields, restoreMs) {
-  const fieldResults = await Promise.all(fields.map(async (field, index) => {
-    const locator = field.locate(page)
-    try {
-      await expectDraft(locator, field, restoreMs)
-      return { field: index + 1, status: 'pass' }
-    } catch {
-      const restored = await readField(locator, field, { timeout: 500 }).catch(() => null)
+  const deadline = Date.now() + restoreMs
+  while (true) {
+    const fieldResults = await Promise.all(fields.map(async (field, index) => {
+      const restored = await readField(field.locate(page), field, { timeout: 500 }).catch(() => null)
       if (field.previous && restored === field.previous) {
         return { field: index + 1, status: 'lost', previousVersion: true }
       }
       return { field: index + 1, status: restored === null ? 'unverified' : restored === field.token ? 'pass' : 'lost' }
-    }
-  }))
-  return { status: fieldStatus(fieldResults), fields: fieldResults }
+    }))
+    const status = fieldStatus(fieldResults)
+    const remaining = deadline - Date.now()
+    if (status === 'pass' || remaining <= 0) return { status, fields: fieldResults }
+    await page.waitForTimeout(Math.min(50, remaining))
+  }
 }
 
 function fieldStatus(fields) {
