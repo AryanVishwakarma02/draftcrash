@@ -533,6 +533,12 @@ test('sign-in rechecks the original edit without writing it again or masking a f
   }, signInAgain: (page, target) => page.goto(target + '?signed-in') })
   assert.equal(login.status, 'unverified')
   assert.equal(login.evidence.afterSignIn.status, 'pass')
+  const [blocked] = await audit({ ...config, async saveDraft(page) {
+    await page.route(config.url, route => route.fulfill({ status: 401, contentType: 'text/html', body: 'Login required' }))
+  }, signInAgain: (page, target) => page.goto(target + '?signed-in') })
+  assert.equal(blocked.status, 'unverified')
+  assert.equal(blocked.evidence.afterSignIn.status, 'pass')
+  assert.match(renderReport(buildReport([blocked])), /Unverified after reload, Recovered after sign-in/)
   const [failed] = await audit({ ...config, signInAgain() { throw new Error('private login details') } })
   assert.equal(failed.status, 'lost')
   assert.equal(failed.evidence.afterSignIn.status, 'unverified')

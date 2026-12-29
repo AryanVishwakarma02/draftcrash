@@ -351,12 +351,19 @@ export async function audit({
             results.push({ ...trial, status: 'unverified', sharedDraft: false })
             continue
           }
-        } else {
-          page = (await interrupt(page, context, url, fields, settleMs, openProfile)) ?? page
         }
-        await showEditor?.(page)
-        const result = { ...trial, ...await checkFields(page, fields, restoreMs) }
-        if (name === 'sessionExpired' && signInAgain && result.status !== 'pass') {
+        const retryLogin = name === 'sessionExpired' && signInAgain
+        let result
+        try {
+          if (interrupt) page = (await interrupt(page, context, url, fields, settleMs, openProfile)) ?? page
+          await showEditor?.(page)
+          result = { ...trial, ...await checkFields(page, fields, restoreMs) }
+        } catch (error) {
+          if (!retryLogin) throw error
+          result = { ...trial, status: 'unverified',
+            fields: fields.map((_, i) => ({ field: i + 1, status: 'unverified' })) }
+        }
+        if (retryLogin && result.status !== 'pass') {
           evidence.afterSignIn = { status: 'unverified' }
           try {
             requireSuccessfulNavigation(await signInAgain(page, url))
