@@ -84,10 +84,12 @@ async function expectDraft(locator, field, timeout) {
   await expect.poll(() => readField(locator, field, { timeout }), { timeout }).toBe(field.token)
 }
 
+const draftToken = () => 'DraftCrash test ' + randomUUID()
+
 function nextEdit(fields) {
   for (const field of fields) {
     field.previous = field.token
-    field.token = 'DraftCrash newer edit ' + randomUUID()
+    field.token = draftToken()
   }
 }
 
@@ -279,7 +281,7 @@ export async function audit({
       }
       const fields = selectors.map(selector => ({
         locate: page => (frameSelector ? page.frameLocator(frameSelector) : page).locator(selector),
-        token: 'DraftCrash test ' + randomUUID(),
+        token: draftToken(),
       }))
       let populated = false
       try {

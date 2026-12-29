@@ -606,3 +606,15 @@ test('a constrained sibling stops setup before autosave can change another field
   assert.equal(row.status, 'setup-error')
   assert.equal(writes, 0)
 })
+
+test('second edits fit the same length limit as the shared starting draft', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const rows = await audit({ url: url + '/healthy', selectors: ['#draft', '#notes'],
+    launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
+    checks: ['rapidEdits', 'simultaneousEdits'], settleMs: 0, restoreMs: 500,
+    async showEditor(page) {
+      await page.locator('textarea').evaluateAll(fields => fields.forEach(field => { field.maxLength = 52 }))
+    } })
+  assert.deepEqual(rows.map(row => row.status), ['pass', 'pass'])
+})
