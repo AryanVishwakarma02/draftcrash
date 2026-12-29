@@ -97,7 +97,9 @@ async function sharedTabs(page, context, url, fields, settleMs, restoreMs, showE
   requireSuccessfulNavigation(await newer.goto(url))
   await showEditor?.(newer)
   // Verify the tabs share the same draft before testing overwrite behavior.
-  if ((await checkFields(newer, fields, restoreMs)).status !== 'pass') return null
+  for (const tab of [newer, page]) {
+    if ((await checkFields(tab, fields, restoreMs)).status !== 'pass') return null
+  }
   nextEdit(fields)
   if (simultaneous) {
     await Promise.all([writeDraft(page, [fields[0]]), writeDraft(newer, [fields[1]])])

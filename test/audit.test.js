@@ -658,3 +658,20 @@ test('two fields must recover together before the trial can pass', async t => {
   assert.equal(row.status, 'partial')
   assert.deepEqual(row.fields.map(field => field.status), ['lost', 'pass'])
 })
+
+test('tab checks stop if opening another tab clears the first editor', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const saves = []
+  const rows = await audit({ url: url + '/healthy', selectors: ['#draft', '#notes'],
+    launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
+    checks: ['staleTab', 'simultaneousEdits'], settleMs: 0, restoreMs: 250,
+    async showEditor(page) {
+      const [first] = page.context().pages()
+      if (first !== page) await first.locator('#draft').evaluate(field => { field.value = '' })
+    },
+    saveDraft(page, name) { saves.push(name) },
+  })
+  assert.deepEqual(rows.map(row => [row.status, row.sharedDraft]), [['unverified', false], ['unverified', false]])
+  assert.deepEqual(saves, ['staleTab', 'simultaneousEdits'])
+})

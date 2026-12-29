@@ -26,7 +26,7 @@ const escape = value => String(value).replace(/[&<>"']/g, character =>
 
 function explain(row, expected, results = []) {
   if (row.status === 'setup-error') return 'DraftCrash could not verify the starting draft. Check the editor setup.'
-  if (row.sharedDraft === false) return 'The second tab could not verify the starting draft. DraftCrash stopped before making competing edits. Check that both tabs open the same saved draft.'
+  if (row.sharedDraft === false) return 'DraftCrash could not verify the same starting draft in both tabs. It stopped before making competing edits. Check that both tabs open the same saved draft.'
   const newConfirmation = row.saveClue === 'newConfirmation' ||
     (row.evidence?.savedVisible && !row.evidence.alreadyVisible && row.status !== 'pass')
   if (row.evidence?.afterSignIn?.status === 'pass') {
