@@ -141,6 +141,12 @@ test('autosave failure distinguishes misleading confirmation, local backup and m
   const [fallback] = await audit({ ...config, url: url + '/fallback' })
   assert.equal(fallback.status, 'pass')
   assert.deepEqual(fallback.evidence, { rejected: 1, savedVisible: false })
+  const [transparent] = await audit({ ...config, url: url + '/false-saved', async showEditor(page) {
+    await page.locator('#state').evaluate(el => { el.style.opacity = '0' })
+  } })
+  assert.equal(transparent.status, 'lost')
+  assert.equal(transparent.evidence.savedVisible, false)
+  assert.doesNotMatch(renderReport(buildReport([transparent])), /Possible bug/)
   const [missing] = await audit({ ...config, url: url + '/healthy' })
   assert.deepEqual(missing, { name: 'saveFailure', status: 'unverified', evidence: { rejected: 0 } })
   for (const savePath of [undefined, '//example.org/save', '/draft?key=secret', 'draft']) {

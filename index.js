@@ -318,7 +318,9 @@ export async function audit({
           return states
         }
         const before = await controls()
-        const savedBefore = failure && savedSelector && await page.locator(savedSelector).isVisible()
+        const savedVisible = () => page.locator(savedSelector).filter({ visible: true }).evaluateAll(elements =>
+          elements.some(element => element.checkVisibility?.({ opacityProperty: true }) !== false))
+        const savedBefore = failure && savedSelector && await savedVisible()
         const stopIntercepting = failure && await interceptSaves(page, savePath, evidence, name === 'sessionExpired')
         await writeDraft(page, fields)
         if (name === 'rapidEdits') {
@@ -339,7 +341,7 @@ export async function audit({
             continue
           }
           if (savedSelector) {
-            evidence.savedVisible = await page.locator(savedSelector).isVisible()
+            evidence.savedVisible = await savedVisible()
             if (savedBefore && evidence.savedVisible) evidence.alreadyVisible = true
           }
         }
