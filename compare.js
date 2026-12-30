@@ -22,6 +22,10 @@ async function snapshot(path) {
         row.fields.length !== report.scenarios[0].fields.length) {
       throw new Error('Cannot compare incomplete trials')
     }
+    if (['saveFailure', 'sessionExpired'].includes(row.name) &&
+        (!Number.isSafeInteger(row.evidence?.rejected) || row.evidence.rejected < 1)) {
+      throw new Error('Save interruption requires evidence of a rejected request')
+    }
     delays.add(delay)
     checks.add(row.name)
     const recovered = row.fields.filter(field => field.status === 'pass').length

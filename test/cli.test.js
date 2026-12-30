@@ -72,6 +72,15 @@ test('comparison rejects conflicting field evidence and incomplete sweeps', asyn
   const compare = fileURLToPath(new URL('../compare.js', import.meta.url))
   const path = join(dir, 'report.json')
   const row = { name: 'reload', status: 'pass', settleMs: 0, fields: [{ field: 1, status: 'pass' }] }
+  for (const name of ['sessionExpired', 'saveFailure']) {
+    for (const rejected of [undefined, 0, -1, 1.5, '1', 1]) {
+      const trial = { ...row, name, evidence: { rejected } }
+      await writeFile(path, JSON.stringify({ ...buildReport([trial], 'chromium'), restoreMs: 500 }))
+      const result = run(process.execPath, [compare, path, path])
+      if (rejected === 1) await result
+      else await assert.rejects(result, { code: 2 })
+    }
+  }
   const untimed = { ...row }
   delete untimed.settleMs
   for (const scenarios of [[{ ...row, status: 'lost' }], [row, { ...row, name: 'reopen', settleMs: 50 }],

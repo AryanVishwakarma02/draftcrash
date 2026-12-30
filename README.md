@@ -37,7 +37,7 @@ For a multi-field audit, replace `"selector": "#draft"` with `"selectors": ["#dr
 
 Keep a reviewed copy of a CLI report outside the reports folder as `baseline.json`. After another audit, run `npm run compare -- baseline.json` or provide a second JSON path for the current report. Run comparison even if the audit returned 1. Stop on audit errors (exit 2) to avoid comparing an old report.
 
-The comparison exits 1 for newly missing fields, 0 for stable or improved recovery and 2 for incomplete or incompatible results. It matches browser engine, recovery window, check, delay and field number, even when trials are reordered. Keep the same target and selector order yourself. Reports omit those details for privacy. Older reports without timing metadata need a fresh run.
+The comparison exits 1 for newly missing fields, 0 for stable or improved recovery and 2 for incomplete or incompatible results. It matches browser engine, recovery window, check, delay and field number, even when trials are reordered. Save interruption trials must show at least one rejected request. Keep the same target and selector order yourself. Reports omit those details for privacy. Older reports without timing metadata need a fresh run.
 
 ### Does a missing draft count as a bug?
 
