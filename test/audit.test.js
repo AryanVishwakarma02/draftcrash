@@ -739,3 +739,17 @@ test('an updated link can restore a missing field after partial recovery', async
   assert.match(report.scenarios[0].explanation, /updated link brought/)
   assert.doesNotMatch(JSON.stringify(report), /127\.0\.0\.1|DraftCrash test/)
 })
+
+test('a sibling replaced by a password prompt receives no synthetic input', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  let changed = false
+  const [row] = await audit({ url: url + '/login-prompt', selectors: ['#draft', '#password'],
+    launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
+    checks: ['reload'], settleMs: 0, async showEditor(page) {
+      page.on('console', message => { if (message.text() === 'changed') changed = true })
+      await page.locator('#password').evaluate(el => { el.oninput = () => console.log('changed') })
+    } })
+  assert.equal(row.status, 'setup-error')
+  assert.equal(changed, false)
+})

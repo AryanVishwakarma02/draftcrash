@@ -73,6 +73,11 @@ export async function startDemo() {
     draft.value = sessionStorage.getItem('draft') || '';
     draft.addEventListener('input', () => sessionStorage.setItem('draft', draft.value));
   }
+  if (location.pathname === '/login-prompt') {
+    const login = document.querySelector('#password');
+    login.type = 'text';
+    draft.oninput = () => { login.type = 'password'; };
+  }
   if (location.pathname === '/stale-tab') {
     window.addEventListener('pagehide', () => localStorage.setItem('draft', draft.value));
   }

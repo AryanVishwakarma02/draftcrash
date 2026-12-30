@@ -63,7 +63,7 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
           if (writing) return { monaco: el.dataset.uri }
           return compare(model.getValue())
         }
-        const editable = el.isContentEditable && el.hasAttribute('contenteditable')
+        const editable = !el.matches('input,textarea') && el.isContentEditable && el.hasAttribute('contenteditable')
         if (!editable && !el.matches('textarea,input:not([type]),input[type=text],input[type=search]')) return null
         if (writing && !editable && (el.matches(':disabled') || el.readOnly ||
             (el.maxLength >= 0 && el.maxLength < tokens[index].length))) return null
@@ -80,7 +80,9 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
       const fields = await snapshot(true)
       return fields.every(Boolean) && fields
     }, restoreMs)
-    for (const [index, input] of inputs.entries()) {
+    for (const index of inputs.keys()) {
+      const input = index ? (await snapshot(true))[index] : inputs[index]
+      if (!input) throw new Error('Draft field changed')
       if (input.monaco) {
         await driver.executeScript(function (uri, token) {
           window.monaco.editor.getModels().find(m => m.uri.toString() === uri).setValue(token)

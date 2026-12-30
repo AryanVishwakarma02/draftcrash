@@ -47,9 +47,23 @@ async function linkRestoresDraft(page, updated, fields, restoreMs, showEditor) {
   }
 }
 
+function fieldKind(element, length) {
+  if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+    if (element.matches(':disabled') || element.readOnly || (element.maxLength >= 0 && element.maxLength < length)) return null
+    if (element instanceof HTMLTextAreaElement || ['text', 'search'].includes(element.type)) return 'input'
+    return null
+  }
+  if (element.matches('.monaco-editor') && element.querySelector('textarea.inputarea, .native-edit-context')) return 'monaco'
+  if (element.matches('.ace_editor') && element.env?.editor) return 'code'
+  if (element.matches('.CodeMirror') && element.CodeMirror) return 'code'
+  if (element.isContentEditable && element.hasAttribute('contenteditable')) return 'editor'
+}
+
 async function writeDraft(page, fields) {
   for (const field of fields) {
     const locator = field.locate(page)
+    // Editing a sibling can replace this field with a login prompt.
+    if (await locator.evaluate(fieldKind, field.token.length) !== field.kind) throw new Error('Draft field changed')
     if (field.kind === 'monaco') {
       const input = locator.locator('textarea.inputarea, .native-edit-context')
       // WebKit can leave the existing Monaco text unselected with Control+A.
@@ -292,17 +306,7 @@ export async function audit({
         await showEditor?.(page)
         for (const field of fields) {
           const locator = field.locate(page)
-          const kind = await locator.evaluate((element, length) => {
-            if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
-              if (element.matches(':disabled') || element.readOnly || (element.maxLength >= 0 && element.maxLength < length)) return null
-              if (element instanceof HTMLTextAreaElement || ['text', 'search'].includes(element.type)) return 'input'
-              return null
-            }
-            if (element.matches('.monaco-editor') && element.querySelector('textarea.inputarea, .native-edit-context')) return 'monaco'
-            if (element.matches('.ace_editor') && element.env?.editor) return 'code'
-            if (element.matches('.CodeMirror') && element.CodeMirror) return 'code'
-            if (element.isContentEditable && element.hasAttribute('contenteditable')) return 'editor'
-          }, field.token.length)
+          const kind = await locator.evaluate(fieldKind, field.token.length)
           if (!kind) throw new Error('Unsupported draft field')
           field.kind = kind
         }

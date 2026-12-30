@@ -23,6 +23,7 @@ if (process.env.DRAFTCRASH_SAFARI === '1') {
       ['/framed-healthy', ['#draft'], 'pass', 'iframe'],
       ['/broken', ['#draft'], 'lost'],
       ['/healthy', ['#draft', '#password'], 'setup-error'],
+      ['/login-prompt', ['#draft', '#password'], 'setup-error'],
       ['/healthy', ['#draft', 'textarea#draft'], 'setup-error'],
       ['/nested', ['article', 'article p'], 'setup-error'],
     ]) {
