@@ -82,7 +82,32 @@ function explain(row, expected, results = []) {
   return 'The latest text was missing. Does the app promise to keep edits through this interruption?'
 }
 
-const actions = { rapidEdits: 'Edit twice and refresh', simultaneousEdits: 'Edit different fields in two tabs', sessionExpired: 'Session expires while saving', reload: 'Refresh the page', reopen: 'Close the tab and open the original link', offlineEdit: 'Edit offline, reconnect and refresh' }
+const actions = {
+  reload: 'Refresh the page',
+  reopen: 'Close the tab and open the original link',
+  restart: 'Restart the browser and reopen the editor',
+  offlineEdit: 'Edit offline, reconnect and refresh',
+  offlineReload: 'Refresh offline, reconnect and refresh again',
+  rapidEdits: 'Edit twice and refresh',
+  simultaneousEdits: 'Edit different fields in two tabs',
+  staleTab: 'Leave an older tab after saving in another tab',
+  saveFailure: 'Save fails while editing',
+  sessionExpired: 'Session expires while saving',
+}
+
+export function validateChecks(checks, browser, fieldCount) {
+  if (!Array.isArray(checks) || !checks.length || new Set(checks).size !== checks.length ||
+      checks.some(name => typeof name !== 'string' || !Object.hasOwn(actions, name))) {
+    throw new Error('checks must contain unique supported scenario names')
+  }
+  if (checks.includes('simultaneousEdits') && fieldCount !== 2) {
+    throw new Error('simultaneousEdits requires exactly two fields')
+  }
+  if (browser === 'safari' && checks.some(name => !['reload', 'reopen'].includes(name))) {
+    throw new Error('Native Safari supports reload and reopen')
+  }
+}
+
 const action = name => escape(Object.hasOwn(actions, name) ? actions[name] : name)
 
 const labels = { pass: 'Recovered', lost: 'Lost', partial: 'Partial', unverified: 'Unverified', 'setup-error': 'Setup error' }

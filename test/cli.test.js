@@ -75,11 +75,14 @@ test('comparison rejects conflicting field evidence and incomplete sweeps', asyn
   const untimed = { ...row }
   delete untimed.settleMs
   for (const scenarios of [[{ ...row, status: 'lost' }], [row, { ...row, name: 'reopen', settleMs: 50 }],
+    [{ ...row, name: 'unknown' }], [{ ...row, name: 'simultaneousEdits' }],
     [{ ...row, name: null }], [{ ...row, settleMs: 31000 }], [untimed],
     Array.from({ length: 11 }, (_, settleMs) => ({ ...row, settleMs }))]) {
     await writeFile(path, JSON.stringify({ ...buildReport(scenarios, 'chromium'), restoreMs: 500 }))
     await assert.rejects(run(process.execPath, [compare, path, path]), { code: 2 })
   }
+  await writeFile(path, JSON.stringify({ ...buildReport([{ ...row, name: 'restart' }], 'safari'), restoreMs: 500 }))
+  await assert.rejects(run(process.execPath, [compare, path, path]), { code: 2 })
   for (const scenarios of [[row], [row, untimed]]) {
     await writeFile(path, JSON.stringify({ ...buildReport(scenarios, 'chromium'), restoreMs: 500, settleMs: 100 }))
     await assert.rejects(run(process.execPath, [compare, path, path]), { code: 2 })

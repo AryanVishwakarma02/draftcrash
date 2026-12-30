@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { validateChecks } from './report.js'
 
 async function snapshot(path) {
   const report = JSON.parse(await readFile(path, 'utf8'))
@@ -16,8 +17,7 @@ async function snapshot(path) {
       throw new Error('Expected a single report delay or a delay on every trial')
     }
     const delay = row.settleMs ?? report.settleMs
-    if (typeof row.name !== 'string' || !/^[a-zA-Z]+$/.test(row.name) ||
-        !Number.isFinite(delay) || delay < 0 || delay > 30000 ||
+    if (!Number.isFinite(delay) || delay < 0 || delay > 30000 ||
         !Array.isArray(row.fields) || !row.fields.length || row.fields.length > 20 ||
         row.fields.length !== report.scenarios[0].fields.length) {
       throw new Error('Cannot compare incomplete trials')
@@ -36,6 +36,7 @@ async function snapshot(path) {
       fields.set(key, field.status)
     }
   }
+  validateChecks([...checks], report.browser, report.scenarios[0].fields.length)
   if (delays.size > 10 || checks.size * delays.size !== report.scenarioCount) throw new Error('Invalid timing sweep')
   if (report.fullyRecovered !== outcomes.pass ||
       Object.entries(outcomes).some(([status, count]) => report.totals?.[status] !== count)) {

@@ -1,5 +1,5 @@
 import { saveControls, recordSaveClue } from './controls.js'
-import { validateRules } from './report.js'
+import { validateChecks, validateRules } from './report.js'
 import { chromium, firefox, webkit } from 'playwright'
 import { expect } from 'playwright/test'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -236,13 +236,7 @@ export async function audit({
     throw new Error('Invalid settleMs. Use 1 to 10 distinct delays between 0 and 30000 ms.')
   }
   if (!Number.isFinite(restoreMs) || restoreMs < 1 || restoreMs > 30000) throw new Error('Invalid restoreMs')
-  if (!Array.isArray(checks) || !checks.length || new Set(checks).size !== checks.length ||
-      checks.some(name => typeof name !== 'string' || (!['saveFailure', 'sessionExpired', 'staleTab', 'simultaneousEdits', 'rapidEdits'].includes(name) && !Object.hasOwn(scenarios, name)))) {
-    throw new Error('checks must contain unique supported scenario names')
-  }
-  if (checks.includes('simultaneousEdits') && selectors.length !== 2) {
-    throw new Error('simultaneousEdits requires exactly two fields')
-  }
+  validateChecks(checks, engine, selectors.length)
   validateRules(expectedRecovery, checks)
   if (checks.includes('saveFailure') || checks.includes('sessionExpired')) {
     if (typeof savePath !== 'string' || !savePath.startsWith('/') || savePath.startsWith('//') ||
@@ -264,7 +258,7 @@ export async function audit({
   if (openDraft !== undefined && typeof openDraft !== 'function') throw new Error('openDraft must be a function')
   const runs = delays.flatMap(settleMs => checks.map(name => ({ name, settleMs })))
   if (engine === 'safari') {
-    if (openDraft || checks.some(name => !['reload', 'reopen'].includes(name)) || Object.keys(launchOptions).length) {
+    if (openDraft || Object.keys(launchOptions).length) {
       throw new Error('Native Safari supports reload and reopen without openDraft or launchOptions')
     }
     if (process.platform !== 'darwin') throw new Error('Native Safari requires macOS. Use webkit for engine testing.')
