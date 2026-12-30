@@ -753,3 +753,26 @@ test('a sibling replaced by a password prompt receives no synthetic input', asyn
   assert.equal(row.status, 'setup-error')
   assert.equal(changed, false)
 })
+
+test('a visible Save draft button suggests manual saving without clicking it', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  for (const disabled of [false, true]) {
+    const [row] = await audit({ url: url + '/broken', selector: '#draft', checks: ['reload'],
+      launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
+      settleMs: 0, restoreMs: 150, async showEditor(page) {
+        await page.evaluate(disabled => {
+          const save = document.createElement('input')
+          save.type = 'submit'
+          save.value = 'Save   draft'
+          save.disabled = disabled
+          save.onclick = () => { localStorage.clicked = 'yes' }
+          document.body.append(save)
+          if (localStorage.clicked) throw new Error('Unexpected click')
+        }, disabled)
+      } })
+    assert.equal(row.status, 'lost')
+    assert.equal(row.saveClue, disabled ? undefined : 'draftButton')
+    assert.equal(buildReport([row]).scenarios[0].explanation.includes('manual save'), !disabled)
+  }
+})

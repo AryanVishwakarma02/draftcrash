@@ -73,6 +73,7 @@ function explain(row, expected, results = []) {
     return 'DraftCrash simulated ' + reason + ' on a save request. The latest edit was missing after reload. Check whether the app offers a local backup.'
   }
   if (row.saveClue === 'saveRequested') return 'The app changed from “Saved” to “Save draft” when you typed. The earlier message covered the previous version. The new edit may still need saving.'
+  if (row.saveClue === 'draftButton') return 'The editor offered a Save draft button. This check left it untouched. The app may require a manual save.'
   if (row.saveClue === 'confirmationButtons') return 'The editor offered Done and Cancel. DraftCrash left before choosing either. The app may require confirmation to keep this edit.'
   if (row.saveClue === 'checkpoint') return 'The editor offered Save and Create Checkpoint. DraftCrash left before using it. Automatic recovery is uncertain.'
   const later = results
