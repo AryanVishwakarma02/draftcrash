@@ -237,7 +237,7 @@ uv tool run --python 3.12 --from jupyterlab==4.5.2 jupyter-lab --no-browser --ip
 
 In a third terminal at the DraftCrash root set `JUPYTER_TOKEN` to the token from the local server and `DRAFTCRASH_BROWSER` to the desired Playwright engine. Run `node demo/ide.js`. Reports use the browser and app names. Stop both servers with Ctrl+C when finished.
 
-The JavaScript-only `openDraft(page, url)` callback runs once per trial and must return the initial navigation response. VS Code uses it to create an untitled document. Reopening skips the callback to avoid creating another document. Select a single visible `.monaco-editor` root. The probe compares one visible line, so full multi-line Monaco documents are outside its scope.
+The JavaScript-only `openDraft(page, url)` callback runs once per trial and must return the initial navigation response. VS Code uses it to create an untitled document. Reopening skips the callback to avoid creating another document. Select a single visible `.monaco-editor` root. When the root has a `data-uri` and the page exposes `window.monaco.editor.getModels()`, Playwright checks the full matching document. A missing match leaves recovery unverified. Otherwise the check covers only rendered lines and can miss offscreen text.
 
 ### CyberChef and Node-RED
 

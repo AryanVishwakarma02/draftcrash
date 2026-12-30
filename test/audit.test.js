@@ -691,3 +691,29 @@ test('a missing field cannot extend the recovery window while waiting for its se
     } })
   assert.equal(row.status, 'unverified')
 })
+
+test('Monaco checks the matching document even when the rendered line hides extra text', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const results = await audit({ url, selector: '.monaco-editor', checks: ['reload', 'reopen'],
+    launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
+    settleMs: 0, restoreMs: 300, async showEditor(page) {
+      await page.evaluate(() => {
+        const root = document.createElement('div')
+        root.className = 'monaco-editor'
+        root.dataset.uri = 'draft'
+        root.innerHTML = '<textarea class="inputarea"></textarea><div class="view-lines"></div>'
+        document.body.append(root)
+        const lines = root.lastElementChild
+        lines.textContent = localStorage.draft || ''
+        const reload = performance.getEntriesByType('navigation')[0].type === 'reload'
+        window.monaco = { editor: { getModels: () => [
+          { uri: 'other', getValue: () => 'unrelated' },
+          { uri: 'draft', getValue: () => lines.textContent + (reload ? '\nextra text' : '') },
+        ] } }
+        root.firstElementChild.oninput = event => { lines.textContent = localStorage.draft = event.target.value }
+      })
+    } })
+  assert.deepEqual(results.map(row => row.status), ['lost', 'pass'])
+  assert.doesNotMatch(JSON.stringify(results), /extra text|unrelated/)
+})

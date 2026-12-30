@@ -13,15 +13,22 @@ function requireSuccessfulNavigation(response) {
 
 function readField(page, field) {
   const root = field.locate(page)
-  const target = field.kind === 'monaco' ? root.locator('.view-lines') : root
   // Sample without waiting for missing selectors. The recovery loop owns the deadline.
-  return target.evaluateAll((elements, kind) => {
+  return root.evaluateAll((elements, kind) => {
     if (elements.length !== 1) return null
     const [element] = elements
     if (kind === 'code') return (element.CodeMirror ?? element.env?.editor)?.getValue() ?? null
-    if (kind === 'editor' && !(element.isContentEditable && element.hasAttribute('contenteditable'))) return null
-    // shortcut: only the visible single-line Monaco probe, use a model API for longer documents.
-    if (kind === 'editor' || kind === 'monaco') return element.innerText.replaceAll('\u00a0', ' ')
+    if (kind === 'monaco') {
+      if (element.dataset.uri && window.monaco?.editor?.getModels) {
+        const model = window.monaco.editor.getModels().find(m => m.uri.toString() === element.dataset.uri)
+        return model?.getValue() ?? null
+      }
+      // shortcut: only rendered lines are available when the app hides the model API.
+      const lines = element.querySelectorAll('.view-lines')
+      return lines.length === 1 ? lines[0].innerText.replaceAll('\u00a0', ' ') : null
+    }
+    if (kind === 'editor') return element.isContentEditable && element.hasAttribute('contenteditable')
+      ? element.innerText.replaceAll('\u00a0', ' ') : null
     if (element instanceof HTMLTextAreaElement ||
         (element instanceof HTMLInputElement && ['text', 'search'].includes(element.type))) return element.value
     return null
