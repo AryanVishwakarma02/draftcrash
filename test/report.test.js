@@ -99,3 +99,14 @@ test('a blocked reload stays unverified when signing in restores the draft', () 
   assert.equal(report.fullyRecovered, 0)
   assert.match(report.scenarios[0].explanation, /first reload could not be checked.*present after sign-in/)
 })
+
+test('a longer delay can explain partial recovery without overriding an explicit rule', () => {
+  const results = [
+    { name: 'reload', status: 'partial', settleMs: 0 },
+    { name: 'reload', status: 'partial', settleMs: 100 },
+    { name: 'reload', status: 'pass', settleMs: 500 },
+  ]
+  assert.match(buildReport(results).scenarios[0].explanation, /Some fields.*500 ms/)
+  assert.match(buildReport(results, 'chromium', { reload: true }).scenarios[0].explanation, /Possible bug/)
+  assert.doesNotMatch(buildReport(results.slice(0, 2)).scenarios[0].explanation, /time to save/)
+})

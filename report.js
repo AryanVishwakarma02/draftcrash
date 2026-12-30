@@ -58,6 +58,15 @@ function explain(row, expected, results = []) {
   if (row.updatedLinkRestored && expected === undefined) {
     return 'Link recovery verified. The updated link brought back every field. The original link missed some or all edits. Keep the updated link private.'
   }
+  if (expected === undefined && !row.evidence && !row.saveClue && ['partial', 'lost'].includes(row.status)) {
+    const later = results
+      .filter(other => other.name === row.name && other.settleMs > row.settleMs && other.status === 'pass')
+      .sort((a, b) => a.settleMs - b.settleMs)[0]
+    if (later) {
+      const missing = row.status === 'partial' ? 'Some fields were missing.' : 'The edit was missing.'
+      return missing + ' All fields came back after waiting ' + later.settleMs + ' ms in another test. The app may need time to save.'
+    }
+  }
   if (row.status === 'partial') {
     if (expected === true) return 'Possible bug. You expected every field to return, but some were missing.'
     if (expected === false) return 'Some fields came back even though you expected the draft to clear.'
@@ -76,10 +85,6 @@ function explain(row, expected, results = []) {
   if (row.saveClue === 'draftButton') return 'The editor offered a Save draft button. This check left it untouched. The app may require a manual save.'
   if (row.saveClue === 'confirmationButtons') return 'The editor offered Done and Cancel. DraftCrash left before choosing either. The app may require confirmation to keep this edit.'
   if (row.saveClue === 'checkpoint') return 'The editor offered Save and Create Checkpoint. DraftCrash left before using it. Automatic recovery is uncertain.'
-  const later = results
-    .filter(other => other.name === row.name && other.settleMs > row.settleMs && other.status === 'pass')
-    .sort((a, b) => a.settleMs - b.settleMs)[0]
-  if (later) return 'The edit was missing this time. It came back after waiting ' + later.settleMs + ' ms in another test. The app may need time to save.'
   return 'The latest text was missing. Does the app promise to keep edits through this interruption?'
 }
 
