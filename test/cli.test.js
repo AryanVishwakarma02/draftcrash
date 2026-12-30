@@ -60,6 +60,15 @@ test('CLI writes real browser reports and returns appropriate exit codes', async
     assert.match(comparisonHtml, /1500 ms recovery window/)
     assert.doesNotMatch(comparisonHtml, /ms before interruption/)
     assert.match(comparisonHtml, /Recovery by delay[\s\S]*>0 ms<.*>100 ms</)
+    const blocked = { ...sweep, checks: ['saveFailure', 'sessionExpired'], savePath: '/api/draft',
+      settleMs: [0], selector: '#password' }
+    await writeFile(join(folder, 'draftcrash.json'), JSON.stringify(blocked))
+    await assert.rejects(run(process.execPath, [cli], { cwd: folder }), error => {
+      assert.match(error.stdout, /saveFailure at 0 ms · The starting draft/)
+      assert.match(error.stdout, /sessionExpired at 0 ms · The starting draft/)
+      assert.doesNotMatch(error.stdout, /Check the endpoint/)
+      return error.code === 1
+    })
     await writeFile(join(folder, 'draftcrash.json'), '{}')
     const invalid = await run(process.execPath, [cli], { cwd: folder }).then(() => 0, error => error.code)
     assert.equal(invalid, 2)

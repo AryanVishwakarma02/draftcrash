@@ -18,13 +18,9 @@ try {
   console.table(results.map(({ name, settleMs, status }) =>
     settleMs === undefined ? { name, status } : { name, settleMs, status }))
   for (const result of report.scenarios) {
-    if (result.fields?.some(field => field.previousVersion)) {
-      console.log(result.explanation)
-    }
-    if (result.evidence) {
-      const prefix = result.settleMs === undefined ? '' : result.settleMs + ' ms · '
-      console.log(prefix + saveFinding(result))
-    }
+    const prefix = result.name + (result.settleMs === undefined ? '' : ' at ' + result.settleMs + ' ms') + ' · '
+    if (result.fields?.some(field => field.previousVersion)) console.log(prefix + result.explanation)
+    if (result.evidence) console.log(prefix + saveFinding(result))
   }
   console.log('Reports: reports/draftcrash.json and reports/draftcrash.html')
   if (report.fullyRecovered !== report.scenarioCount) process.exitCode = 1

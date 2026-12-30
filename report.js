@@ -120,6 +120,7 @@ const labels = { pass: 'Recovered', lost: 'Lost', partial: 'Partial', unverified
 
 export function saveFinding({ name, evidence, status, fields }) {
   if (!evidence) return ''
+  if (!evidence.rejected && status === 'setup-error') return 'The starting draft could not be verified. Check the editor setup before testing saves.'
   if (!evidence.rejected) return 'No matching save request. Check the endpoint and autosave delay.'
   let summary = (name === 'sessionExpired' ? 'HTTP 401' : 'HTTP 503') + ' returned for ' + evidence.rejected + ' save request(s).'
   if (evidence.afterSignIn) {
