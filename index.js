@@ -380,7 +380,7 @@ export async function audit({
             // Preserve the verified reload outcome if sign-in or navigation fails.
           }
         }
-        if (linkSetting && result.status === 'lost' && updated !== original &&
+        if (linkSetting && ['lost', 'partial'].includes(result.status) && updated !== original &&
             new URL(updated).hash && updated.split('#')[0] === original.split('#')[0] &&
             new URL(updated).origin === new URL(url).origin &&
             await linkRestoresDraft(page, updated, fields, restoreMs, showEditor)) {

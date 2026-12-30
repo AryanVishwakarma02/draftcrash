@@ -55,6 +55,9 @@ function explain(row, expected, results = []) {
     const detail = 'An earlier online version came back without the offline change.'
     return expected === true ? 'Possible bug. ' + detail : detail
   }
+  if (row.updatedLinkRestored && expected === undefined) {
+    return 'Link recovery verified. The updated link brought back every field. The original link missed some or all edits. Keep the updated link private.'
+  }
   if (row.status === 'partial') {
     if (expected === true) return 'Possible bug. You expected every field to return, but some were missing.'
     if (expected === false) return 'Some fields came back even though you expected the draft to clear.'
@@ -69,7 +72,6 @@ function explain(row, expected, results = []) {
     const reason = row.name === 'sessionExpired' ? 'HTTP 401 (session expired)' : 'HTTP 503 (save unavailable)'
     return 'DraftCrash simulated ' + reason + ' on a save request. The latest edit was missing after reload. Check whether the app offers a local backup.'
   }
-  if (row.updatedLinkRestored) return 'Link recovery verified. The updated link brought the text back. Whether the original link should also restore it is unclear. Keep the updated link private.'
   if (row.saveClue === 'saveRequested') return 'The app changed from “Saved” to “Save draft” when you typed. The earlier message covered the previous version. The new edit may still need saving.'
   if (row.saveClue === 'confirmationButtons') return 'The editor offered Done and Cancel. DraftCrash left before choosing either. The app may require confirmation to keep this edit.'
   if (row.saveClue === 'checkpoint') return 'The editor offered Save and Create Checkpoint. DraftCrash left before using it. Automatic recovery is uncertain.'

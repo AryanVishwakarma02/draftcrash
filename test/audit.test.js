@@ -721,3 +721,21 @@ test('Monaco checks the matching document even when the rendered line hides extr
   assert.match(report.scenarios[0].explanation, /different text.*clear/i)
   assert.match(renderReport(report), /Field 1: Lost \(different text present\)/)
 })
+
+test('an updated link can restore a missing field after partial recovery', async t => {
+  const { server, url } = await startDemo()
+  t.after(() => server.close())
+  const [row] = await audit({ url: url + '/link', selectors: ['#draft', '#notes'],
+    launchOptions: process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {},
+    checks: ['reopen'], settleMs: 0, restoreMs: 300, async showEditor(page) {
+      await page.locator('#notes').evaluate(el => {
+        el.value = localStorage.notes ?? ''
+        el.oninput = () => { localStorage.notes = el.value }
+      })
+    } })
+  assert.equal(row.status, 'partial')
+  assert.equal(row.updatedLinkRestored, true)
+  const report = buildReport([row])
+  assert.match(report.scenarios[0].explanation, /updated link brought/)
+  assert.doesNotMatch(JSON.stringify(report), /127\.0\.0\.1|DraftCrash test/)
+})
