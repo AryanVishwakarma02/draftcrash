@@ -716,4 +716,8 @@ test('Monaco checks the matching document even when the rendered line hides extr
     } })
   assert.deepEqual(results.map(row => row.status), ['lost', 'pass'])
   assert.doesNotMatch(JSON.stringify(results), /extra text|unrelated/)
+  assert.equal(results[0].fields[0].differentText, true)
+  const report = buildReport(results, 'chromium', { reload: false })
+  assert.match(report.scenarios[0].explanation, /different text.*clear/i)
+  assert.match(renderReport(report), /Field 1: Lost \(different text present\)/)
 })

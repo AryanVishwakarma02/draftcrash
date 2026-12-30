@@ -45,6 +45,9 @@ function explain(row, expected, results = []) {
   if (newConfirmation) {
     return 'Possible bug. A save confirmation appeared after editing, but some or all of the latest text was missing.'
   }
+  if (expected === false && row.fields?.some(field => field.differentText)) {
+    return 'A field contained different text even though you expected it to clear. Check whether the editor supplies a default value.'
+  }
   if (row.name === 'simultaneousEdits' && row.fields?.some(field => field.previousVersion)) {
     return (expected === true ? 'Possible bug. ' : '') + 'Two tabs edited different fields. An earlier value returned. Check how the app combines changes.'
   }
@@ -131,9 +134,9 @@ export function renderReport(report) {
     <th scope="row">${action(result.name)}${result.settleMs === undefined ? '' : ' · ' + escape(result.settleMs) + ' ms'}${result.evidence ? '<p class="finding">' + escape(saveFinding(result)) + '</p>' : ''}</th>
     <td><span class="badge ${escape(result.status)}">${escape(labels[result.status])}</span><p>${escape(result.explanation ?? explain(result))}</p></td>
     <td>${result.fields?.map(field => 'Field ' + escape(field.field) + ': ' + escape(labels[field.status]) +
+      (field.previousVersion ? ' (older version restored)' : field.differentText ? ' (different text present)' : '') +
       (result.evidence?.afterSignIn?.fields ? ' after reload, ' +
-        escape(labels[result.evidence.afterSignIn.fields[field.field - 1]?.status]) + ' after sign-in' : '') +
-      (field.previousVersion ? ' (older version restored)' : '')).join('<br>') ?? 'No field evidence'}</td>
+        escape(labels[result.evidence.afterSignIn.fields[field.field - 1]?.status]) + ' after sign-in' : '')).join('<br>') ?? 'No field evidence'}</td>
   </tr>`).join('')
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DraftCrash recovery report</title>

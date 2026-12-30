@@ -42,11 +42,13 @@ if (process.env.DRAFTCRASH_SAFARI === '1') {
     const [row] = await audit({ url: url + '/broken', browser: 'safari', selector: '#draft',
       restoreMs: 2500, async showEditor(driver) {
         await driver.executeScript(function () {
+          document.querySelector('#draft').value = 'Default text'
           document.querySelector('#draft').oninput = () => { document.querySelector('#state').textContent = 'Saved' }
         })
       } })
     assert.equal(row.status, 'lost')
     assert.equal(row.saveClue, 'newConfirmation')
+    assert.equal(row.fields[0].differentText, true)
   })
 
   test('Safari matches Monaco models by URI and waits for asynchronous writes', async t => {

@@ -85,7 +85,7 @@ Set "restoreMs" (default 1500 ms) to allow time for asynchronous restoration aft
 
 Set `"checks": ["reload", "staleTab"]` to compare ordinary recovery with an older tab leaving the editor. Allow enough time in `settleMs` for each save. DraftCrash confirms that a second tab sees the first draft, writes a new version there, then navigates the first tab away. A fresh third tab reads the saved text so the second tab cannot accidentally save again during verification.
 
-If the original text returns, the report marks that field as lost with `previousVersion: true`. A blank or different value counts as loss without that flag. When the two tabs cannot establish a shared draft, the result is unverified. See `reports/demo-stale-tab.html` after running the demo.
+If the original text returns, the report marks that field as lost with `previousVersion: true`. A blank or different value counts as loss without that flag. When a field contains other nonempty text, `differentText: true` distinguishes it from a blank field without recording the text. When the two tabs cannot establish a shared draft, the result is unverified. See `reports/demo-stale-tab.html` after running the demo.
 
 ### Concurrent edits
 

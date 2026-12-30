@@ -183,6 +183,7 @@ async function checkFields(page, fields, restoreMs) {
       if (field.previous && restored === field.previous) {
         return { field: index + 1, status: 'lost', previousVersion: true }
       }
+      if (restored && restored !== field.token) return { field: index + 1, status: 'lost', differentText: true }
       return { field: index + 1, status: restored === null ? 'unverified' : restored === field.token ? 'pass' : 'lost' }
     }))
     const status = fieldStatus(fieldResults)

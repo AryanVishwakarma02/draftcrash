@@ -56,11 +56,12 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
         const el = matches[0]
         if (seen.some(other => other.contains(el) || el.contains(other))) return null
         seen.push(el)
+        const compare = value => value === tokens[index] ? 'pass' : value ? 'different' : 'lost'
         if (el.matches('.monaco-editor[data-uri]')) {
           const model = window.monaco?.editor.getModels().find(m => m.uri.toString() === el.dataset.uri)
           if (!model) return null
           if (writing) return { monaco: el.dataset.uri }
-          return model.getValue() === tokens[index] ? 'pass' : 'lost'
+          return compare(model.getValue())
         }
         const editable = el.isContentEditable && el.hasAttribute('contenteditable')
         if (!editable && !el.matches('textarea,input:not([type]),input[type=text],input[type=search]')) return null
@@ -68,7 +69,7 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
             (el.maxLength >= 0 && el.maxLength < tokens[index].length))) return null
         if (writing) return el
         const value = editable ? el.innerText.replaceAll('\u00a0', ' ') : el.value
-        return value === tokens[index] ? 'pass' : 'lost'
+        return compare(value)
       })
     }, selectors, tokens, writing)
   }
@@ -113,8 +114,10 @@ export async function webdriverTrial(driver, { url, selectors, frameSelector, na
     while (true) {
       const statuses = await snapshot(false)
       if (statuses.every(status => status === 'pass') || Date.now() >= deadline) {
-        const result = { fields: statuses.map((status, i) => ({ field: i + 1, status: status ?? 'unverified' })) }
-        if (statuses.every(Boolean) && statuses.includes('lost')) recordSaveClue(result, before, after)
+        const result = { fields: statuses.map((status, i) => status === 'different'
+          ? { field: i + 1, status: 'lost', differentText: true }
+          : { field: i + 1, status: status ?? 'unverified' }) }
+        if (statuses.every(Boolean) && statuses.some(status => status !== 'pass')) recordSaveClue(result, before, after)
         return result
       }
       await delay(50)
