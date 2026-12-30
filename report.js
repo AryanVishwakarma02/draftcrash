@@ -156,6 +156,10 @@ ${delays.map(ms => `<th scope="col">${ms} ms</th>`).join('')}</tr></thead>
 
 export function renderReport(report) {
   const timing = timingTable(report.scenarios)
+  const details = []
+  if (report.repo) details.push(report.repo, report.version ?? report.sha?.slice(0, 10) ?? 'unknown revision')
+  if (report.settleMs !== undefined) details.push(report.settleMs + ' ms before interruption')
+  if (report.restoreMs !== undefined) details.push(report.restoreMs + ' ms recovery window')
   const cards = Object.entries(report.totals).map(([status, count]) =>
     `<article><span>${escape(labels[status])}</span><strong>${escape(count)}</strong></article>`).join('')
   const rows = report.scenarios.map(result => `<tr data-status="${escape(result.status)}">
@@ -180,7 +184,7 @@ header{border-bottom:1px solid var(--border);padding-bottom:28px;margin-bottom:2
 :focus-visible{outline:3px solid #76d8ba;outline-offset:3px}footer{margin-top:30px;font-size:.85rem}
 </style></head><body><main>
 <header><small>DraftCrash / Recovery audit · ${escape(report.browser)}</small><h1>${escape(report.fullyRecovered)} of ${escape(report.scenarioCount)} ${timing ? "trials" : "scenarios"} recovered</h1>
-${report.repo ? `<p>${escape(report.repo)} · ${escape(report.version ?? report.sha?.slice(0, 10) ?? 'unknown revision')}${report.settleMs === undefined ? "" : " · " + escape(report.settleMs) + " ms before interruption"}</p>` : ''}
+${details.length ? `<p>${details.map(escape).join(' · ')}</p>` : ''}
 <p>DraftCrash typed test text and checked for it after each interruption. <strong>Recovered</strong> means the same text came back. <strong>Lost</strong> means it was missing or different when checked. The app may still have a copy elsewhere.</p>
 <p><strong>Is it a bug?</strong> A loss is a possible bug if the app promised to keep that edit. An app may deliberately clear unsaved work. DraftCrash looks for saving clues and checks whether an updated link brings the text back. Your own rules take priority over guesses.</p></header>
 <section class="grid" aria-label="Scenario outcome counts">${cards}</section>

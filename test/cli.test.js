@@ -29,6 +29,7 @@ test('CLI writes real browser reports and returns appropriate exit codes', async
       assert.equal(report.scenarios[0].status, status)
       const html = await readFile(join(folder, 'reports/draftcrash.html'), 'utf8')
       assert.match(html, /Scenario evidence/)
+      assert.match(html, /0 ms before interruption · 100 ms recovery window/)
       assert.doesNotMatch(html, /DraftCrash test/)
     }
     await assert.rejects(run(process.execPath, [cli], { cwd: folder,
@@ -56,6 +57,8 @@ test('CLI writes real browser reports and returns appropriate exit codes', async
     await assert.rejects(check('healthy.json'), { code: 2 })
     const comparisonHtml = await readFile(join(folder, 'reports/draftcrash.html'), 'utf8')
     assert.match(comparisonHtml, /2 of 2 trials recovered/)
+    assert.match(comparisonHtml, /1500 ms recovery window/)
+    assert.doesNotMatch(comparisonHtml, /ms before interruption/)
     assert.match(comparisonHtml, /Recovery by delay[\s\S]*>0 ms<.*>100 ms</)
     await writeFile(join(folder, 'draftcrash.json'), '{}')
     const invalid = await run(process.execPath, [cli], { cwd: folder }).then(() => 0, error => error.code)
@@ -138,4 +141,5 @@ test('benchmark rejects unauthorized control saves even when a local copy surviv
   const report = JSON.parse(await readFile(join(folder, 'reports',
     (process.env.DRAFTCRASH_BROWSER ?? 'chromium') + '-control.json'), 'utf8'))
   assert.equal(report.scenarios[0].status, 'unverified')
+  assert.equal(report.restoreMs, 300)
 })

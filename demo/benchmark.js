@@ -81,7 +81,7 @@ export async function benchmark(app, { checks, settleMs, restoreMs }) {
       if (row.evidence?.afterSignIn) console.log(app.name, 'after sign-in', row.evidence.afterSignIn.status)
     }
   }
-  const report = { ...buildReport(results, browser), repo: app.repo, version: app.version }
+  const report = { ...buildReport(results, browser), repo: app.repo, version: app.version, restoreMs }
   if (!Array.isArray(settleMs)) report.settleMs = settleMs
   const prefix = 'reports/' + browser + '-' + app.name + (recheck ? '-sign-in' : rapid ? '-rapid' : '')
   await writeFile(prefix + '.json', JSON.stringify(report, null, 2) + '\n')
